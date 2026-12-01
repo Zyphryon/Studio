@@ -275,8 +275,27 @@ namespace Studio::Model
             }
         }
 
+        // A manifest baked over keeps the animation graph authored into it, which the scene knows nothing of.
+        Str Manifest = Output.Manifest;
+
+        if (Blob Before; Filesystem::Read(Destination, Before) == Filesystem::Result::Success && Before != nullptr)
+        {
+            JsonValue Kept;
+            JsonValue Fresh;
+            JsonError Error;
+
+            Bool Parsed = JsonDocument::Parse(Text(Before.GetData<Char>(), Before.GetSize()), Kept, Error);
+            
+            Parsed = Parsed && Kept.IsObject() && JsonDocument::Parse(Manifest, Fresh, Error);
+
+            if (const ConstPtr<JsonValue> Graph = Parsed ? JsonObject(Kept).GetValue("Graph") : nullptr)
+            {
+                Fresh.GetObject().FindOrInsert("Graph") = * Graph;
+                Manifest = JsonDocument::Dump(Fresh, "    ");
+            }
+        }
+
         // Written last, since it is the file the engine loads and the one that names all the others.
-        const Text Manifest = Output.Manifest;
         return Store(Destination, ConstSpan(reinterpret_cast<ConstPtr<Byte>>(Manifest.GetData()), Manifest.GetSize()));
     }
 
