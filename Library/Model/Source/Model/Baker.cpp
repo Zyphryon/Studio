@@ -89,7 +89,7 @@ namespace Studio::Model
         Indexer::Shadow(Decoded, Levels);
         Indexer::Optimize(mScheduler, Decoded, Levels);
 
-        const Layout::Result Packed = Layout::Pack(Decoded, Profile.Attributes);
+        const Layout::Result Packed = Layout::Pack(Decoded, Profile.Attributes, Profile.Packed);
 
         if (Packed.Vertices == nullptr)
         {

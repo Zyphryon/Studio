@@ -63,7 +63,7 @@ namespace Studio::Model
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    ConstPtr<Scene::Encoding> Scene::Describe(ZyGraphic::VertexSlot Slot)
+    ConstPtr<Scene::Encoding> Scene::Describe(ZyGraphic::VertexSlot Slot, Bool Packed)
     {
         // Positions keep full precision since they set the scale everything else is judged by, and a colour packs down.
         static constexpr Encoding kPosition(Attribute::Position,   ZyGraphic::VertexFormat::Float32x3,    12);
@@ -75,14 +75,20 @@ namespace Studio::Model
         static constexpr Encoding kJoints(Attribute::Skin,         ZyGraphic::VertexFormat::UInt16x4,      8);
         static constexpr Encoding kWeights(Attribute::Skin,        ZyGraphic::VertexFormat::UIntNorm16x4,  8);
 
+        // Packed, a unit vector keeps 16 bits a component and the skin 8, below what a vertex shows on screen.
+        static constexpr Encoding kNormalPacked(Attribute::Normal,   ZyGraphic::VertexFormat::SIntNorm16x4, 8);
+        static constexpr Encoding kTangentPacked(Attribute::Tangent, ZyGraphic::VertexFormat::SIntNorm16x4, 8);
+        static constexpr Encoding kJointsPacked(Attribute::Skin,     ZyGraphic::VertexFormat::UInt8x4,      4);
+        static constexpr Encoding kWeightsPacked(Attribute::Skin,    ZyGraphic::VertexFormat::UIntNorm8x4,  4);
+
         switch (Slot)
         {
         case ZyGraphic::VertexSlot::Position:
             return AddressOf(kPosition);
         case ZyGraphic::VertexSlot::Normal:
-            return AddressOf(kNormal);
+            return Packed ? AddressOf(kNormalPacked) : AddressOf(kNormal);
         case ZyGraphic::VertexSlot::Tangent:
-            return AddressOf(kTangent);
+            return Packed ? AddressOf(kTangentPacked) : AddressOf(kTangent);
         case ZyGraphic::VertexSlot::Color0:
             return AddressOf(kColor);
         case ZyGraphic::VertexSlot::TexCoord0:
@@ -90,9 +96,9 @@ namespace Studio::Model
         case ZyGraphic::VertexSlot::TexCoord1:
             return AddressOf(kTexCoord1);
         case ZyGraphic::VertexSlot::BlendIndices:
-            return AddressOf(kJoints);
+            return Packed ? AddressOf(kJointsPacked) : AddressOf(kJoints);
         case ZyGraphic::VertexSlot::BlendWeights:
-            return AddressOf(kWeights);
+            return Packed ? AddressOf(kWeightsPacked) : AddressOf(kWeights);
         default:
             return nullptr;
         }

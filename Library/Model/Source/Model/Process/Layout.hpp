@@ -66,16 +66,21 @@ namespace Studio::Model
         ///
         /// \param Source     The welded scene whose vertices are packed.
         /// \param Attributes The attributes to write and the streams they are grouped into.
-        /// \return The packed scene, whose vertices are empty when no attribute survived.
-        static Result Pack(ConstRef<Scene> Source, ConstSpan<Profile::Channel> Attributes);
+        /// \param Packed     `true` for normals and tangents in 16 bits and the skin in 8, `false` for full precision.
+        /// \return The packed scene, whose vertices are empty when no attribute survived or a packed rig is too large.
+        static Result Pack(ConstRef<Scene> Source, ConstSpan<Profile::Channel> Attributes, Bool Packed);
 
     private:
+
+        /// \brief The most bones a packed skin names, as many as a byte counts.
+        static constexpr UInt kPackedJoints = 256;
 
         /// \brief Writes one vertex's element of one attribute.
         ///
         /// \param Vertex The vertex the element is read from.
         /// \param Slot   The semantic whose element is written.
+        /// \param Packed `true` for normals and tangents in 16 bits and the skin in 8, `false` for full precision.
         /// \param Target Receives the element.
-        static void Write(ConstRef<Scene::Vertex> Vertex, ZyGraphic::VertexSlot Slot, Ptr<Byte> Target);
+        static void Write(ConstRef<Scene::Vertex> Vertex, ZyGraphic::VertexSlot Slot, Bool Packed, Ptr<Byte> Target);
     };
 }

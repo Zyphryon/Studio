@@ -61,6 +61,9 @@ namespace Studio::Model
         /// `true` to carry a skin and its clips across, `false` to bake a rigged source as the prop it rests as.
         Bool               Rig        = true;
 
+        /// `true` to store normals and tangents in 16 bits and the skin in 8, `false` to keep them full precision.
+        Bool               Packed     = false;
+
         /// The samples per second a clip is resampled at, bent so a whole number of steps spans its length.
         Real32             Rate       = 30.0f;
 

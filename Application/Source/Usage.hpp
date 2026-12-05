@@ -340,6 +340,8 @@ namespace Studio::Application
                      "Generate the tangents normal maps are read through", "on" },
             Option { "rig",           "",           Section::Model,   kBake,     IsToggle,
                      "Carry the skin and its clips across", "on" },
+            Option { "packed",        "",           Section::Model,   kBake,     IsToggle,
+                     "Store normals and tangents in 16 bits and the skin in 8", "off" },
             Option { "lod",           "<n>",        Section::Model,   kBake,     IsNumber,
                      "Reduced levels of detail after the full mesh, 0 to 3", "3" },
             Option { "coverage",      "<list>",     Section::Model,   kBake,     nullptr,

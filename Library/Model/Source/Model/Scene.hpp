@@ -259,8 +259,9 @@ namespace Studio::Model
 
         /// \brief Looks up how a vertex attribute is fed and stored.
         ///
-        /// \param Slot The semantic to look up.
+        /// \param Slot   The semantic to look up.
+        /// \param Packed `true` for normals and tangents in 16 bits and the skin in 8, `false` for full precision.
         /// \return The encoding, or `nullptr` when the baker cannot produce the attribute.
-        static ConstPtr<Encoding> Describe(ZyGraphic::VertexSlot Slot);
+        static ConstPtr<Encoding> Describe(ZyGraphic::VertexSlot Slot, Bool Packed);
     };
 }

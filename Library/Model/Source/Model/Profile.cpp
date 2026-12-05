@@ -107,7 +107,7 @@ namespace Studio::Model
             const Text                  Name = Description.Slice(Start, Cursor - Start);
             const ZyGraphic::VertexSlot Slot = ZyEnum::Cast(Name, ZyGraphic::VertexSlot::None);
 
-            if (Slot == ZyGraphic::VertexSlot::None || Scene::Describe(Slot) == nullptr)
+            if (Slot == ZyGraphic::VertexSlot::None || Scene::Describe(Slot, false) == nullptr)
             {
                 LOG_E("Model: '{0}' is not an attribute this baker can write", Name);
 
@@ -165,6 +165,7 @@ namespace Studio::Model
         Result.Normals  = Environment.GetBool("normals",          Result.Normals);
         Result.Tangents = Environment.GetBool("tangents",         Result.Tangents);
         Result.Rig      = Environment.GetBool("rig",              Result.Rig);
+        Result.Packed   = Environment.GetBool("packed",           Result.Packed);
 
         if (const Text Name = Environment.GetText("interpolation", Text::Empty()); !Name.IsEmpty())
         {
