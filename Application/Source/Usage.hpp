@@ -199,7 +199,7 @@ namespace Studio::Application
     private:
 
         /// \brief Every switch Studio reads, in the order the help lists them.
-        static constexpr Array<Option, 75> kOptions =
+        static constexpr Array<Option, 76> kOptions =
         {
             Option { "preset",        "<name>",     Section::Every,   kEvery,    nullptr,
                      "Apply a preset: sprite, normal, relief, or one of your own", "" },
