@@ -41,6 +41,9 @@ namespace Studio::Model
         Options.ignore_animation         = !Profile.Rig;
         Options.clean_skin_weights       = true;
 
+        // A Phong written from a physically based material is read back as that material, not the Phong it wears.
+        Options.use_blender_pbr_material = true;
+
         ufbx_error Error;
 
         const Ptr<ufbx_scene> Native
@@ -69,6 +72,13 @@ namespace Studio::Model
         Sequence<ufbx_matrix> Rests;
         Result.Joints = Build(Native, Profile, Lookup, Rests);
 
+        // A take plays on the bones a skin weighs, so a rig whose parts only hang from its bones has none to play on.
+        if (Profile.Rig && Result.Joints.IsEmpty() && Native.bones.count > 0 && Native.anim_stacks.count > 0)
+        {
+            LOG_W("Model: no skin weighs a bone of the rig, so it bakes as a still prop and its {0} takes are left out",
+                Native.anim_stacks.count);
+        }
+
         for (UInt Index = 0; !Result.Joints.IsEmpty() && Index < Native.anim_stacks.count; ++Index)
         {
             if (ConstRef<ufbx_anim_stack> Stack = * Native.anim_stacks.data[Index]; Stack.time_end > Stack.time_begin)
@@ -77,7 +87,7 @@ namespace Studio::Model
             }
         }
 
-        // An attribute is read only when it is asked for and at least one mesh carries it.
+        // An attribute is read only when asked for and carried by a mesh, save the colour every mesh gets as white.
         Result.Attributes = Scene::Attribute::Position;
 
         UInt Widest = 3;
@@ -121,15 +131,29 @@ namespace Studio::Model
             return static_cast<UInt>(Material ? Material->typed_id : Native.materials.count);
         };
 
+        // A node is drawn when it holds a mesh, and under a group of authored levels only when it is in the finest.
+        const auto Drawn = [](ConstRef<ufbx_node> Node)
+        {
+            Bool Kept = Node.mesh != nullptr && !Node.is_root;
+
+            for (ConstPtr<ufbx_node> Walk = AddressOf(Node); Kept && Walk->parent; Walk = Walk->parent)
+            {
+                ConstRef<ufbx_node> Above = * Walk->parent;
+                Kept = Above.attrib_type != UFBX_ELEMENT_LOD_GROUP || Above.children.data[0] == Walk;
+            }
+            return Kept;
+        };
+
         // Each material's indices are counted ahead, then the count turns into where its run writes, or -1 if left out.
         Sequence<SInt> Cursors;
         Cursors.Fill(0, Native.materials.count + 1);
 
         for (UInt Index = 0; Index < Native.nodes.count; ++Index)
         {
-            ConstRef<ufbx_node> Node = * Native.nodes.data[Index];
+            ConstRef<ufbx_node> Node  = * Native.nodes.data[Index];
+            const UInt          Faces = Drawn(Node) ? Node.mesh->faces.count : 0;
 
-            for (UInt Face = 0; Node.mesh && !Node.is_root && Face < Node.mesh->faces.count; ++Face)
+            for (UInt Face = 0; Face < Faces; ++Face)
             {
                 if (const UInt32 Corners = Node.mesh->faces.data[Face].num_indices; Corners >= 3)
                 {
@@ -181,6 +205,20 @@ namespace Studio::Model
             Attach(Entry, Scene::Slot::Occlusion,    Source.pbr.ambient_occlusion);
             Attach(Entry, Scene::Slot::Opacity,      Source.pbr.opacity);
 
+            // A classic material still states what a socket held before an image was linked, which the image replaces.
+            const Bool Classic = Source.shader_type == UFBX_SHADER_FBX_LAMBERT
+                || Source.shader_type == UFBX_SHADER_FBX_PHONG
+                || Source.shader_type == UFBX_SHADER_BLENDER_PHONG;
+
+            for (UInt Slot = 0; Classic && Slot < Entry.Images.GetSize(); ++Slot)
+            {
+                if (!Entry.Images[Slot].IsEmpty())
+                {
+                    Entry.Factors[Slot]  = Color(1.0f, 1.0f, 1.0f, 1.0f);
+                    Entry.Declared[Slot] = Entry.Declared[Slot] && Slot == ZyEnum::Cast(Scene::Slot::Emissive);
+                }
+            }
+
             // The glow's strength is kept apart from its colour, and a scene turns the glow off with a zero strength.
             if (Source.pbr.emission_factor.has_value)
             {
@@ -204,7 +242,7 @@ namespace Studio::Model
         {
             ConstPtr<ufbx_node> Node = Native.nodes.data[Index];
 
-            if (Node->mesh == nullptr || Node->is_root)
+            if (!Drawn(* Node))
             {
                 continue;
             }
@@ -656,7 +694,14 @@ namespace Studio::Model
 
         if (HasBit(Attributes, Scene::Attribute::Normal) && Mesh.vertex_normal.exists)
         {
-            Result.Normal = Orient(Rotation, ufbx_get_vertex_vec3(AddressOf(Mesh.vertex_normal), Corner));
+            const ufbx_vec3 Rotated = ufbx_transform_direction(
+                AddressOf(Rotation), ufbx_get_vertex_vec3(AddressOf(Mesh.vertex_normal), Corner));
+            const Vector3   Normal(
+                static_cast<Real32>(Rotated.x), static_cast<Real32>(Rotated.y), static_cast<Real32>(-Rotated.z));
+
+            // A degenerate face leaves a zero-length direction, which normalizing would turn into NaNs.
+            const Real32 Length = Normal.GetLength();
+            Result.Normal = IsAlmostZero(Length) ? Vector3(0.0f, 0.0f, 0.0f) : Normal * (1.0f / Length);
         }
 
         // FBX runs V up the image, and the engine runs it down.
@@ -710,22 +755,6 @@ namespace Studio::Model
         {
             Output.Images[Index] = Scene::Retarget(Path);
         }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Vector3 FBX::Orient(ConstRef<ufbx_matrix> Basis, ConstRef<ufbx_vec3> Direction)
-    {
-        const ufbx_vec3 Rotated = ufbx_transform_direction(AddressOf(Basis), Direction);
-        const Vector3   Result(
-            static_cast<Real32>(Rotated.x),
-            static_cast<Real32>(Rotated.y),
-            static_cast<Real32>(-Rotated.z));
-
-        // A degenerate face leaves a zero-length direction, which normalizing would turn into NaNs.
-        const Real32 Length = Result.GetLength();
-        return IsAlmostZero(Length) ? Vector3(0.0f, 0.0f, 0.0f) : Result * (1.0f / Length);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

@@ -48,7 +48,7 @@ namespace Studio::Model
         /// \return The scene.
         static Scene Convert(Ref<ZyJob::Service> Scheduler, ConstRef<ufbx_scene> Native, ConstRef<Profile> Profile);
 
-        /// \brief Builds the joints from the bones that carry weight, each hanging from its nearest such ancestor.
+        /// \brief Builds the joints from the weighted bones and the sockets off them, each under the nearest above.
         ///
         /// \param Native  The scene ufbx loaded.
         /// \param Profile The settings giving the scale.
@@ -115,13 +115,6 @@ namespace Studio::Model
         /// \param Slot   The slot the map is recorded into.
         /// \param Map    The map ufbx translated the source's shading model into.
         static void Attach(Ref<Scene::Material> Output, Scene::Slot Slot, ConstRef<ufbx_material_map> Map);
-
-        /// \brief Turns a direction into the world and the engine's axes.
-        ///
-        /// \param Basis     The transform turning directions into the world.
-        /// \param Direction The direction to turn, in the mesh's own axes.
-        /// \return The unit direction, or zero for one without length.
-        static Vector3 Orient(ConstRef<ufbx_matrix> Basis, ConstRef<ufbx_vec3> Direction);
 
         /// \brief Carries a world transform into the engine's axes and the space the positions were baked in.
         ///
