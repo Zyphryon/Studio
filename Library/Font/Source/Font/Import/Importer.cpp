@@ -11,6 +11,7 @@
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 #include "Importer.hpp"
+#include "Font/Typeface.hpp"
 
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_STATIC
@@ -31,11 +32,12 @@ namespace Studio::Font
 
         int Ascent  = 0;
         int Descent = 0;
-        int LineGap = 0;
-        stbtt_GetFontVMetrics(AddressOf(Info), &Ascent, &Descent, &LineGap);
+        int Gap     = 0;
+        stbtt_GetFontVMetrics(AddressOf(Info), &Ascent, &Descent, &Gap);
 
         Result.Ascender           = static_cast<Real32>(Ascent)  * Normalize;
         Result.Descender          = static_cast<Real32>(Descent) * Normalize;
+        Result.Gap                = static_cast<Real32>(Gap)     * Normalize;
         Result.UnderlineOffset    = -0.1f;
         Result.UnderlineThickness =  0.05f;
 
@@ -58,7 +60,7 @@ namespace Studio::Font
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static void ReadOutline(Ref<stbtt_fontinfo> Info, int Index, Real32 Scale, Ref<Shape> Output)
+    static void ReadOutline(Ref<stbtt_fontinfo> Info, int Index, Real32 Scale, Ref<msdfgen::Shape> Output)
     {
         Ptr<stbtt_vertex> Vertices = nullptr;
         const int         Count    = stbtt_GetGlyphShape(AddressOf(Info), Index, &Vertices);
@@ -68,24 +70,30 @@ namespace Studio::Font
             return;
         }
 
-        Contour Current;
-        Vector2 Cursor;
-        Vector2 Anchor;
+        msdfgen::Contour Current;
+        Vector2          Cursor;
+        Vector2          Anchor;
+
+        // The points are scaled and compared in single precision, and widened only where an edge is made.
+        const auto Convert = [](Vector2 Point)
+        {
+            return msdfgen::Point2(Point.GetX(), Point.GetY());
+        };
 
         // A contour is closed back to where it began before it is handed over.
         const auto Close = [&]()
         {
-            if (Current.IsEmpty())
+            if (Current.edges.empty())
             {
                 return;
             }
 
             if (Cursor != Anchor)
             {
-                Current.Append(Cursor, Anchor);
+                Current.addEdge(msdfgen::EdgeHolder(Convert(Cursor), Convert(Anchor)));
             }
-            Output.Push(Move(Current));
-            Current.Clear();
+            Output.addContour(Move(Current));
+            Current.edges.clear();
         };
 
         for (int Step = 0; Step < Count; ++Step)
@@ -107,13 +115,17 @@ namespace Studio::Font
                 Anchor = Target;
                 break;
             case STBTT_vline:
-                Current.Append(Cursor, Target);
+                Current.addEdge(msdfgen::EdgeHolder(Convert(Cursor), Convert(Target)));
                 break;
             case STBTT_vcurve:
-                Current.Append(Cursor, Control, Target);
+                Current.addEdge(msdfgen::EdgeHolder(Convert(Cursor), Convert(Control), Convert(Target)));
                 break;
             case STBTT_vcubic:
-                Current.Append(Cursor, Control, Vector2(Vertex.cx1, Vertex.cy1) * Scale, Target);
+                Current.addEdge(msdfgen::EdgeHolder(
+                    Convert(Cursor),
+                    Convert(Control),
+                    Convert(Vector2(Vertex.cx1, Vertex.cy1) * Scale),
+                    Convert(Target)));
                 break;
             default:
                 break;
@@ -143,7 +155,7 @@ namespace Studio::Font
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Importer::Import(
+    Bool Importer::Import(
         Ref<ZyJob::Service>      Scheduler,
         ConstSpan<Byte>          Source,
         ConstRef<Profile>        Profile,
@@ -154,7 +166,7 @@ namespace Studio::Font
         {
             LOG_E("Font: the source is too small to be a typeface");
 
-            return;
+            return false;
         }
 
         const ConstPtr<unsigned char> Bytes = Source.GetData();
@@ -164,7 +176,7 @@ namespace Studio::Font
         {
             LOG_E("Font: the source holds {0} typeface(s), so index {1} does not exist", Faces, Profile.Face);
 
-            return;
+            return false;
         }
 
         const int Offset = stbtt_GetFontOffsetForIndex(Bytes, static_cast<int>(Profile.Face));
@@ -175,7 +187,7 @@ namespace Studio::Font
         {
             LOG_E("Font: the source is not a readable TrueType or OpenType typeface");
 
-            return;
+            return false;
         }
 
         const Real32 Normalize = stbtt_ScaleForMappingEmToPixels(&Info, 1.0f);
@@ -214,7 +226,7 @@ namespace Studio::Font
 
         if (Indices.IsEmpty())
         {
-            return;
+            return true;
         }
 
         // The metrics come from the first typeface that gives anything, which is the main one.
@@ -256,5 +268,6 @@ namespace Studio::Font
                 Output.Kerning.Assign(Pair.First, Pair.Second);
             }
         }
+        return true;
     }
 }

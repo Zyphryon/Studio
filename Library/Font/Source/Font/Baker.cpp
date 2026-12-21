@@ -12,6 +12,7 @@
 
 #include "Baker.hpp"
 #include "Font/Process/Atlas.hpp"
+#include "Font/Typeface.hpp"
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
@@ -79,7 +80,10 @@ namespace Studio::Font
                 Asked.Face = 0;
             }
 
-            Importer::Import(mScheduler, Each.Data, Asked, Claimed, Face);
+            if (!Importer::Import(mScheduler, Each.Data, Asked, Claimed, Face))
+            {
+                return Blob();
+            }
         }
 
         if (Face.Glyphs.IsEmpty())
@@ -180,7 +184,7 @@ namespace Studio::Font
         Sequence<Blob>          Files;
         Sequence<Baker::Source> Faces;
 
-        const auto Gather = [&](Text Path, Text Charset)
+        const auto Gather = [&](Text Path, ConstRef<Sequence<Interval>> Charset)
         {
             Ref<Blob> Bytes = Files.Append();
 
@@ -192,13 +196,14 @@ namespace Studio::Font
             }
 
             Ref<Baker::Source> Face = Faces.Append();
-            Face.Data = Bytes;
-            Face.Type = StrAfterLast(Path, '.');
+            Face.Data    = Bytes;
+            Face.Type    = StrAfterLast(Path, '.');
+            Face.Charset = Charset;
 
-            return Charset.IsEmpty() || Font::Profile::Parse(Charset, Face.Charset);
+            return true;
         };
 
-        if (!Gather(Source, Text::Empty()))
+        if (!Gather(Source, Sequence<Interval>()))
         {
             return false;
         }

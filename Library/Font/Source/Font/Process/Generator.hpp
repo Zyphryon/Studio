@@ -12,12 +12,16 @@
 // [  HEADER  ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-#include "Font/Shape.hpp"
 #include <Zyphryon.Math/Geometry/Rect.hpp>
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+namespace msdfgen
+{
+    class Shape;
+}
 
 namespace Studio::Font
 {
@@ -44,10 +48,10 @@ namespace Studio::Font
 
         /// \brief Generates the field of one outline.
         ///
-        /// \param Outline The glyph outline, in pixels.
+        /// \param Outline The glyph outline, in pixels, which is normalized, oriented and coloured in place.
         /// \param Range   The width of the distance band, in texels.
         /// \param Angle   The corner angle, in radians.
         /// \param Output  Receives the field, empty if nothing is enclosed.
-        static void Generate(ConstRef<Shape> Outline, Real32 Range, Real32 Angle, Ref<Field> Output);
+        static void Generate(Ref<msdfgen::Shape> Outline, Real32 Range, Real32 Angle, Ref<Field> Output);
     };
 }

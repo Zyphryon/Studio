@@ -12,8 +12,8 @@
 // [  HEADER  ]
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-#include "Shape.hpp"
 #include <Zyphryon.Render/Font/Font.hpp>
+#include <core/Shape.h>
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
@@ -28,16 +28,16 @@ namespace Studio::Font
         struct Glyph final
         {
             /// The Unicode codepoint the glyph draws.
-            UInt32 Codepoint = 0;
+            UInt32         Codepoint = 0;
 
             /// The distance the pen advances after the glyph, in em units.
-            Real32 Advance   = 0.0f;
+            Real32         Advance   = 0.0f;
 
             /// The outline, in pixels, with the origin on the baseline and Y pointing up.
-            Shape  Outline;
+            msdfgen::Shape Outline;
         };
 
-        /// The font's metrics, whose ascender, descender and underline the first face to give a glyph measures in ems.
+        /// The metrics, whose ascender, descender, gap and underline the first face to give a glyph measures in ems.
         ZyRender::Font::Metrics Metrics;
 
         /// The glyphs of every face, each codepoint given by the first face that has it.

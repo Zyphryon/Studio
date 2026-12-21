@@ -43,10 +43,10 @@ namespace Studio::Font
         struct Fallback final
         {
             /// The typeface path.
-            Text Path;
+            Text               Path;
 
-            /// The charset taken from it, or empty for the profile's.
-            Text Charset;
+            /// The codepoints taken from it, or empty for the profile's.
+            Sequence<Interval> Charset;
         };
 
     public:

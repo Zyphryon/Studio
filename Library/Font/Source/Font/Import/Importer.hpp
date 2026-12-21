@@ -13,7 +13,6 @@
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 #include "Font/Profile.hpp"
-#include "Font/Typeface.hpp"
 #include <Zyphryon.Job/Service.hpp>
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -22,6 +21,8 @@
 
 namespace Studio::Font
 {
+    struct Typeface;
+
     /// \brief Decodes a TrueType or OpenType typeface into outlines and metrics, through `stb_truetype`.
     class Importer final
     {
@@ -48,7 +49,8 @@ namespace Studio::Font
         /// \param Profile   The settings naming the codepoints, the size and the face read out of a collection.
         /// \param Claimed   The codepoints earlier faces gave, which receives the ones this face gives.
         /// \param Output    Receives the glyphs and kerning, and the metrics if it held no glyph yet.
-        static void Import(
+        /// \return `true` if the typeface was read, whatever it carries, `false` if it cannot be decoded.
+        static Bool Import(
             Ref<ZyJob::Service>      Scheduler,
             ConstSpan<Byte>          Source,
             ConstRef<Profile>        Profile,

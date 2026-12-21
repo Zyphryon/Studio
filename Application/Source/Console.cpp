@@ -48,15 +48,13 @@ namespace Studio::Application
         {
             if (const Text Entry = StrTrim(Token); !Entry.IsEmpty())
             {
-                const SInt Equals = StrFindLast(Entry, '=');
+                const SInt Equals  = StrFindLast(Entry, '=');
+                const Text Charset = Equals >= 0 ? Entry.Slice(Equals + 1) : Text::Empty();
 
                 Ref<Font::Baker::Fallback> Face = Output.Append();
-                Face.Path    = Equals >= 0 ? Entry.Slice(0, Equals) : Entry;
-                Face.Charset = Equals >= 0 ? Entry.Slice(Equals + 1) : Text::Empty();
+                Face.Path = Equals >= 0 ? Entry.Slice(0, Equals) : Entry;
 
-                // The bake reads the charset again, but one it cannot read is the command line's fault.
-                Sequence<Font::Interval> Ranges;
-                Valid = Valid && (Face.Charset.IsEmpty() || Font::Profile::Parse(Face.Charset, Ranges));
+                Valid = Valid && (Charset.IsEmpty() || Font::Profile::Parse(Charset, Face.Charset));
             }
         });
         return Valid;

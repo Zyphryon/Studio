@@ -23,76 +23,21 @@ namespace Studio::Font
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static msdfgen::Point2 Convert(Vector2 Value)
-    {
-        return msdfgen::Point2(Value.GetX(), Value.GetY());
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static void Translate(ConstRef<Shape> Outline, Ref<msdfgen::Shape> Output)
-    {
-        // Both put the origin on the baseline with Y pointing up, so the points carry over as they are.
-        Output.inverseYAxis = false;
-
-        for (ConstRef<Contour> Loop : Outline.GetContours())
-        {
-            if (Loop.IsEmpty())
-            {
-                continue;
-            }
-
-            Ref<msdfgen::Contour> Target = Output.addContour();
-
-            for (ConstRef<Edge> Segment : Loop)
-            {
-                msdfgen::Point2 Edge0 = Convert(Segment.GetPoint(0));
-                msdfgen::Point2 Edge1 = Convert(Segment.GetPoint(1));
-
-                switch (Segment.GetOrder())
-                {
-                case 1:
-                    Target.addEdge(msdfgen::EdgeHolder(Edge0, Edge1));
-                    break;
-                case 2:
-                    Target.addEdge(msdfgen::EdgeHolder(Edge0, Edge1, Convert(Segment.GetPoint(2))));
-                    break;
-                case 3:
-                    Target.addEdge(msdfgen::EdgeHolder(
-                        Edge0,
-                        Edge1,
-                        Convert(Segment.GetPoint(2)),
-                        Convert(Segment.GetPoint(3))));
-                    break;
-                default:
-                    break;
-                }
-            }
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    void Generator::Generate(ConstRef<Shape> Outline, Real32 Range, Real32 Angle, Ref<Field> Output)
+    void Generator::Generate(Ref<msdfgen::Shape> Outline, Real32 Range, Real32 Angle, Ref<Field> Output)
     {
         Output.Width  = 0;
         Output.Height = 0;
         Output.Bounds = Rect();
         Output.Texels.Clear();
 
-        if (Outline.IsEmpty())
+        if (Outline.contours.empty())
         {
             return;
         }
 
-        msdfgen::Shape Native;
-        Translate(Outline, Native);
+        Outline.normalize();
 
-        Native.normalize();
-
-        const msdfgen::Shape::Bounds Box = Native.getBounds();
+        const msdfgen::Shape::Bounds Box = Outline.getBounds();
 
         // An outline with no area draws nothing, and stb_truetype may even leave its lone point anywhere.
         if (Box.r <= Box.l || Box.t <= Box.b)
@@ -104,16 +49,16 @@ namespace Studio::Font
         // overlapping pair, as variable fonts have, and punches a hole where they cross.
         const msdfgen::Point2 Outside(Box.l - (Box.r - Box.l) - 1.0, Box.b - (Box.t - Box.b) - 1.0);
 
-        if (msdfgen::SimpleTrueShapeDistanceFinder::oneShotDistance(Native, Outside) > 0.0)
+        if (msdfgen::SimpleTrueShapeDistanceFinder::oneShotDistance(Outline, Outside) > 0.0)
         {
-            for (Ref<msdfgen::Contour> Loop : Native.contours)
+            for (Ref<msdfgen::Contour> Loop : Outline.contours)
             {
                 Loop.reverse();
             }
         }
 
         // Ink-trap colouring stays consistent even where the short edges of an ink trap or a serif are lost.
-        msdfgen::edgeColoringInkTrap(Native, Angle);
+        msdfgen::edgeColoringInkTrap(Outline, Angle);
 
         const Real32 Half = Range * 0.5f;
 
@@ -122,11 +67,6 @@ namespace Studio::Font
 
         const UInt32 Width  = static_cast<UInt32>(Ceil(SpanX));
         const UInt32 Height = static_cast<UInt32>(Ceil(SpanY));
-
-        if (Width == 0 || Height == 0)
-        {
-            return;
-        }
 
         // Rounding the box out to whole pixels leaves a little slack, which is split evenly so the glyph stays
         // centred in its cell.
@@ -154,14 +94,14 @@ namespace Studio::Font
         // correct the artifacts.
         const msdfgen::MSDFGeneratorConfig Generation(
             true, msdfgen::ErrorCorrectionConfig(msdfgen::ErrorCorrectionConfig::DISABLED));
-        msdfgen::generateMTSDF(Pixels, Native, Transformation, Generation);
+        msdfgen::generateMTSDF(Pixels, Outline, Transformation, Generation);
 
-        msdfgen::distanceSignCorrection(Pixels, Native, Placement, msdfgen::FILL_NONZERO);
+        msdfgen::distanceSignCorrection(Pixels, Outline, Placement, msdfgen::FILL_NONZERO);
 
         msdfgen::MSDFGeneratorConfig Correction(true, msdfgen::ErrorCorrectionConfig(
             msdfgen::ErrorCorrectionConfig::EDGE_PRIORITY,
             msdfgen::ErrorCorrectionConfig::DO_NOT_CHECK_DISTANCE));
-        msdfgen::msdfErrorCorrection(Pixels, Native, Transformation, Correction);
+        msdfgen::msdfErrorCorrection(Pixels, Outline, Transformation, Correction);
 
         Output.Texels.Advance(static_cast<UInt>(Output.Width) * Output.Height * 4);
 
