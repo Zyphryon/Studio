@@ -21,10 +21,8 @@ namespace Studio::Application
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool Find(Text Content, Text Name, Ref<Sequence<Str>> Output)
+    static Bool Find(ConstRef<JsonValue> Document, Text Name, Ref<Sequence<Str>> Output)
     {
-        const JsonValue Document = JsonDocument::Parse(Content);
-
         if (!Document.IsObject())
         {
             return false;
@@ -101,13 +99,23 @@ namespace Studio::Application
                 return false;
             }
 
-            if (Find(Text(Input.GetData<Char>(), Input.GetSize()), Name, Output))
+            JsonValue Document;
+            JsonError Error;
+
+            if (!JsonDocument::Parse(Text(Input.GetData<Char>(), Input.GetSize()), Document, Error))
+            {
+                LOG_E("Studio: '{0}' is not valid JSON: {1}", File, Error);
+
+                return false;
+            }
+
+            if (Find(Document, Name, Output))
             {
                 return true;
             }
         }
 
-        if (Find(kBuiltin, Name, Output))
+        if (Find(JsonDocument::Parse(kBuiltin), Name, Output))
         {
             return true;
         }
