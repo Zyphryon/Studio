@@ -93,7 +93,7 @@ namespace Studio::Texture
         case BC5UIntNorm:
             return RG8UIntNorm;
         default:
-            return Unspecified;
+            return Format;
         }
     }
 
@@ -102,7 +102,7 @@ namespace Studio::Texture
 
     Bool Encoder::IsSupported(ZyGraphic::TextureFormat Format)
     {
-        return GetSource(Format) != ZyGraphic::TextureFormat::Unspecified;
+        return GetSource(Format) != Format;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

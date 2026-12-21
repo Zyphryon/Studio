@@ -188,28 +188,15 @@ namespace Studio::Texture
         Ref<ZyJob::Service>      Scheduler,
         AnyRef<Bitmap>           Source,
         UInt8                    Levels,
-        ZyGraphic::TextureFormat Format)
-    {
-        return Prepare(Scheduler, Move(Source), Levels, Format, Profile());
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    Bitmap Exporter::Prepare(
-        Ref<ZyJob::Service>      Scheduler,
-        AnyRef<Bitmap>           Source,
-        UInt8                    Levels,
         ZyGraphic::TextureFormat Format,
         ConstRef<Profile>        Profile)
     {
         // A block format is packed from the plain one it decodes to, once every level is filtered and converted.
-        const Bool                     Packed = Encoder::IsSupported(Format);
-        const ZyGraphic::TextureFormat Plain  = Packed ? Encoder::GetSource(Format) : Format;
+        const ZyGraphic::TextureFormat Plain = Encoder::GetSource(Format);
 
         Bitmap Chain = Resampler::Mipmap(Scheduler, Move(Source), Levels, Plain, Profile);
 
-        if (!Packed || Chain.GetPixels().IsEmpty())
+        if (Plain == Format || Chain.GetPixels().IsEmpty())
         {
             return Chain;
         }

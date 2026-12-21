@@ -145,21 +145,28 @@ namespace Studio::Texture
 
         const Blob Output = Bake(Input, StrAfterLast(Source, '.'), Profile);
 
-        if (Output == nullptr)
+        if (Output == nullptr || !Store(Destination, Output))
         {
-            return false;
-        }
-
-        Filesystem::Ensure(Destination);
-
-        if (Filesystem::Write(Destination, Output) != Filesystem::Result::Success)
-        {
-            LOG_E("Texture: failed to write '{0}'", Destination);
-
             return false;
         }
 
         LOG_I("Texture: '{0}' -> '{1}' ({2} bytes)", Source, Destination, Output.GetSize());
+        return true;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Bool Baker::Store(Text Path, ConstSpan<Byte> Bytes)
+    {
+        Filesystem::Ensure(Path);
+
+        if (Filesystem::Write(Path, Bytes) != Filesystem::Result::Success)
+        {
+            LOG_E("Texture: failed to write '{0}'", Path);
+
+            return false;
+        }
         return true;
     }
 }

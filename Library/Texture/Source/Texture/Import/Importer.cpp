@@ -67,6 +67,14 @@ namespace Studio::Texture
             return Surface();
         }
 
+        // A top-down bitmap gives its height negative here, which the decoder then gives positive.
+        if (!Canvas::Fits(static_cast<UInt16>(Width), static_cast<UInt16>(Abs(Height))))
+        {
+            LOG_E("Texture: source image is {0}x{1}, which is too large to work on", Width, Abs(Height));
+
+            return Surface();
+        }
+
         // Colour is asked for by either switch, the linear one or a format with the sRGB curve.
         const Bool Colour = !Profile.Linear || ZyGraphic::GetTextureMetadata(Profile.Format).IsSRGB;
 
@@ -112,22 +120,6 @@ namespace Studio::Texture
         {
             LOG_E("Texture: failed to decode source image ({0})", StrConvert(stbi_failure_reason()));
 
-            return Surface();
-        }
-
-        if (Width > kMaximum<UInt16> || Height > kMaximum<UInt16>)
-        {
-            LOG_E("Texture: source image is {0}x{1}, which exceeds the {2} pixel limit", Width, Height, kMaximum<UInt16>);
-
-            stbi_image_free(Pixels);
-            return Surface();
-        }
-
-        if (!Canvas::Fits(static_cast<UInt16>(Width), static_cast<UInt16>(Height)))
-        {
-            LOG_E("Texture: source image is {0}x{1}, which is too large to work on", Width, Height);
-
-            stbi_image_free(Pixels);
             return Surface();
         }
 

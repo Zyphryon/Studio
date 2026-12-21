@@ -28,14 +28,14 @@ namespace Studio::Texture
 
         /// \brief Gets the interleaved format a block-compressed format is packed from.
         ///
-        /// \param Format The block-compressed format to write.
-        /// \return The format whose texels the encoder reads, or `Unspecified` if no encoder writes \p Format.
+        /// \param Format The format to write.
+        /// \return The format whose texels the encoder reads, or \p Format itself if no encoder writes it.
         static ZyGraphic::TextureFormat GetSource(ZyGraphic::TextureFormat Format);
 
         /// \brief Checks whether a block-compressed format has an encoder.
         ///
         /// \param Format The block-compressed format to write.
-        /// \return `true` if \ref GetSource names a plain format for \p Format, otherwise `false`.
+        /// \return `true` if \ref GetSource names another format for \p Format, otherwise `false`.
         static Bool IsSupported(ZyGraphic::TextureFormat Format);
 
         /// \brief Packs every level of a bitmap into a block-compressed format, four by four texels per block.

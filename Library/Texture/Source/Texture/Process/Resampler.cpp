@@ -175,6 +175,53 @@ namespace Studio::Texture
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    static void Bleed(Ref<Canvas> Level)
+    {
+        const UInt32 Width  = Level.GetWidth();
+        const UInt32 Height = Level.GetHeight();
+
+        Sequence<Bool>   Reached;
+        Sequence<UInt32> Queue;
+        Reached.Fill(false, static_cast<UInt>(Width) * Height);
+
+        for (UInt32 Y = 0; Y < Height; ++Y)
+        {
+            for (UInt32 X = 0; X < Width; ++X)
+            {
+                if (Level.Get(X, Y).GetAlpha() > 0.0f)
+                {
+                    Reached[Y * Width + X] = true;
+                    Queue.Append(Y * Width + X);
+                }
+            }
+        }
+
+        // A walk outward from every texel that shows reaches each unseen one first from the nearest that shows.
+        for (UInt Next = 0; Next < Queue.GetSize(); ++Next)
+        {
+            const UInt32 FromX = Queue[Next] % Width;
+            const UInt32 FromY = Queue[Next] / Width;
+            const Color  From  = Level.Get(FromX, FromY);
+
+            for (UInt32 Y = (FromY > 0 ? FromY - 1 : 0); Y <= FromY + 1 && Y < Height; ++Y)
+            {
+                for (UInt32 X = (FromX > 0 ? FromX - 1 : 0); X <= FromX + 1 && X < Width; ++X)
+                {
+                    if (!Reached[Y * Width + X])
+                    {
+                        Reached[Y * Width + X] = true;
+                        Queue.Append(Y * Width + X);
+
+                        Level.Set(X, Y, Color(From.GetRed(), From.GetGreen(), From.GetBlue(), 0.0f));
+                    }
+                }
+            }
+        }
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     Canvas Resampler::Resize(ConstRef<Canvas> Source, UInt16 Width, UInt16 Height)
     {
         if (!Source.IsValid() || Width == 0 || Height == 0)
@@ -209,8 +256,8 @@ namespace Studio::Texture
         ZY_ASSERT(Source.GetLevels() == 1, "A chain can only be built from a single level");
         ZY_ASSERT(Levels <= ZyGraphic::GetLevelCount(Width, Height), "More levels than the extent can halve into");
 
-        // With nothing to filter, the base level is converted on its own, or handed back when it is already in format.
-        if (Levels <= 1)
+        // With nothing to filter or bleed, the base level is converted alone, or handed back when already in format.
+        if (Levels <= 1 && !Profile.Opacity)
         {
             return Transcoder::Transcode(Move(Source), Format);
         }
@@ -230,6 +277,12 @@ namespace Studio::Texture
         if (!Level.IsValid())
         {
             return Bitmap();
+        }
+
+        // A filter mixes the colour of an unseen texel into the edge, so each takes the nearest shown texel's.
+        if (Profile.Opacity)
+        {
+            Bleed(Level);
         }
 
         const Bool   Flat     = Profile.Normal && Metadata.Components < 3;

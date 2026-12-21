@@ -39,34 +39,28 @@ namespace Studio::Texture
 
     static auto Pick(ConstRef<ZyGraphic::TextureMetadata> Source, ConstRef<ZyGraphic::TextureMetadata> Target)
     {
-        // The source's colour space, then the target's storage and colour space, flatten into one index.
-        const UInt32 Slot = (Source.IsSRGB ? ZyEnum::Count<Component>() * 2 : 0)
-                          + ZyEnum::Cast(GetComponent(Target)) * 2 + (Target.IsSRGB ? 1 : 0);
+        // Only eight-bit channels can be sRGB, so that target takes the one slot after the plain storages.
+        const UInt32 Slot = Target.IsSRGB ? ZyEnum::Count<Component>() : ZyEnum::Cast(GetComponent(Target));
 
-        // Every pairing for one source type, in the order the index above walks them.
-        const auto Select = []<typename From>(UInt32 Index)
+        // Every target for one source type, in the order the index above walks them.
+        const auto Select = []<typename From, Bool FromSRGB = false>(UInt32 Index)
         {
             using Function = void (*)(ConstPtr<Byte>, UInt32, Ptr<Byte>, UInt32, UInt32);
 
-            static constexpr Function kTable[] =
+            static constexpr Array<Function, 7> kTable =
             {
-                Process<From, false, UInt8,  false>, Process<From, false, UInt8,  true>,
-                Process<From, false, SInt8,  false>, Process<From, false, SInt8,  true>,
-                Process<From, false, UInt16, false>, Process<From, false, UInt16, true>,
-                Process<From, false, SInt16, false>, Process<From, false, SInt16, true>,
-                Process<From, false, Half,   false>, Process<From, false, Half,   true>,
-                Process<From, false, Real32, false>, Process<From, false, Real32, true>,
-                Process<From, true,  UInt8,  false>, Process<From, true,  UInt8,  true>,
-                Process<From, true,  SInt8,  false>, Process<From, true,  SInt8,  true>,
-                Process<From, true,  UInt16, false>, Process<From, true,  UInt16, true>,
-                Process<From, true,  SInt16, false>, Process<From, true,  SInt16, true>,
-                Process<From, true,  Half,   false>, Process<From, true,  Half,   true>,
-                Process<From, true,  Real32, false>, Process<From, true,  Real32, true>,
+                Process<From, FromSRGB, UInt8,  false>,
+                Process<From, FromSRGB, SInt8,  false>,
+                Process<From, FromSRGB, UInt16, false>,
+                Process<From, FromSRGB, SInt16, false>,
+                Process<From, FromSRGB, Half,   false>,
+                Process<From, FromSRGB, Real32, false>,
+                Process<From, FromSRGB, UInt8,  true>,
             };
             return kTable[Index];
         };
 
-        return Dispatch(GetComponent(Source), Select, Slot);
+        return Source.IsSRGB ? Select.operator()<UInt8, true>(Slot) : Dispatch(GetComponent(Source), Select, Slot);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

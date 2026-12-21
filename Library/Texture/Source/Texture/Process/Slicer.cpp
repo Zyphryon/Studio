@@ -156,7 +156,7 @@ namespace Studio::Texture
             return Sequence<Bitmap>();
         }
 
-        // A layout may be built by hand, so the grid is checked here instead of trusted.
+        // A cube grid is picked by its count of faces alone, so it is held to the atlas here.
         if (Source.GetWidth() % Layout.Columns != 0 || Source.GetHeight() % Layout.Rows != 0)
         {
             LOG_E("Texture: a {0}x{1} grid does not divide a {2}x{3} atlas exactly",
@@ -171,20 +171,6 @@ namespace Studio::Texture
         const UInt32 Height = Source.GetHeight() / Layout.Rows;
         const UInt32 Stride = Metadata.BitsPerPixel / 8;
         const UInt32 Count  = Layout.GetCount();
-
-        // A cell outside the grid would read past the surface, which no assert catches in a release build.
-        for (UInt32 Index = 0; Index < Count; ++Index)
-        {
-            const Layout::Cell Cell = Layout.GetCell(Index);
-
-            if (Cell.Column >= Layout.Columns || Cell.Row >= Layout.Rows)
-            {
-                LOG_E("Texture: cell {0} sits at {1},{2}, outside a {3}x{4} grid",
-                    Index, Cell.Column, Cell.Row, Layout.Columns, Layout.Rows);
-
-                return Sequence<Bitmap>();
-            }
-        }
 
         Sequence<Bitmap> Slices(Count);
 

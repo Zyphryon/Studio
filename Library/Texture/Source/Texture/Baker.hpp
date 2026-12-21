@@ -63,6 +63,15 @@ namespace Studio::Texture
         /// \return `true` if the texture was written, otherwise `false`.
         Bool Bake(Text Source, Text Destination, ConstRef<Profile> Profile) const;
 
+    public:
+
+        /// \brief Writes a file, creating its folder.
+        ///
+        /// \param Path  The file to write.
+        /// \param Bytes The bytes the file holds.
+        /// \return `true` if the file was written, otherwise `false`.
+        static Bool Store(Text Path, ConstSpan<Byte> Bytes);
+
     private:
 
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

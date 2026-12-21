@@ -250,7 +250,7 @@ namespace Studio::Texture
     /// \brief Reads one texel as a linear-space colour.
     ///
     /// \tparam Type     The type each channel is stored as.
-    /// \tparam sRGB     `true` if the colour channels are sRGB-encoded, `false` if they are linear.
+    /// \tparam sRGB     `true` if the eight-bit colour channels are sRGB-encoded, `false` if they are linear.
     /// \param  Source   The address of the level.
     /// \param  Index    The texel index within the level.
     /// \param  Channels The number of channels a texel carries, any it lacks reading as zero and alpha as opaque.
@@ -273,20 +273,13 @@ namespace Studio::Texture
                 Components[Channel] = Decode<Type>(Address + Channel * sizeof(Type));
             }
         }
-
-        const Color Result(Components[0], Components[1], Components[2], Components[3]);
-
-        if constexpr (sRGB && !IsAnyOf<Type, UInt8>)
-        {
-            return Result.ToLinear();
-        }
-        return Result;
+        return Color(Components[0], Components[1], Components[2], Components[3]);
     }
 
     /// \brief Writes one texel from a linear-space colour.
     ///
     /// \tparam Type     The type each channel is stored as.
-    /// \tparam sRGB     `true` if the colour channels are sRGB-encoded, `false` if they are linear.
+    /// \tparam sRGB     `true` if the eight-bit colour channels are sRGB-encoded, `false` if they are linear.
     /// \param  Target   The address of the level.
     /// \param  Index    The texel index within the level.
     /// \param  Channels The number of channels a texel carries.
@@ -296,15 +289,7 @@ namespace Studio::Texture
     {
         const Ptr<Byte> Address = Target + static_cast<UInt64>(Index) * Channels * sizeof(Type);
 
-        Color Result = Value;
-
-        // Only eight-bit channels have a table, so any other width evaluates the curve itself.
-        if constexpr (sRGB && !IsAnyOf<Type, UInt8>)
-        {
-            Result = Result.ToSRGB();
-        }
-
-        Array Components(Result.GetRed(), Result.GetGreen(), Result.GetBlue(), Result.GetAlpha());
+        Array Components(Value.GetRed(), Value.GetGreen(), Value.GetBlue(), Value.GetAlpha());
 
         for (UInt32 Channel = 0; Channel < Channels; ++Channel)
         {

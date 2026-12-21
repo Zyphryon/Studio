@@ -11,6 +11,7 @@
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
 #include "Picture.hpp"
+#include "Texture/Baker.hpp"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
@@ -65,19 +66,6 @@ namespace Studio::Texture
     {
         const Blob Output = Encode(Source, sRGB);
 
-        if (Output == nullptr)
-        {
-            return false;
-        }
-
-        Filesystem::Ensure(Path);
-
-        if (Filesystem::Write(Path, Output) != Filesystem::Result::Success)
-        {
-            LOG_E("Texture: failed to write '{0}'", Path);
-
-            return false;
-        }
-        return true;
+        return Output != nullptr && Baker::Store(Path, Output);
     }
 }
