@@ -185,6 +185,12 @@ namespace Studio::Application
         /// \return `true` if both sides are whole numbers from 1 to 65535, otherwise `false`.
         static Bool IsExtent(Text Value);
 
+        /// \brief Checks whether a value is a colour written as `RRGGBB` or `RRGGBBAA` in hexadecimal.
+        ///
+        /// \param Value The value typed, which may open with a `#`.
+        /// \return `true` if the value is six or eight hexadecimal digits, otherwise `false`.
+        static Bool IsColour(Text Value);
+
         /// \brief Checks whether a value names one of the choices of an enumeration.
         ///
         /// \param Value The value typed, in any case.
@@ -254,7 +260,7 @@ namespace Studio::Application
                      "Array: Stretch, Center or Contain each region", "Stretch" },
             Option { "headroom",      "<n>",        Section::Pack,    kPacked,   IsNumber,
                      "Array: round the slice count up to a multiple of n", "1" },
-            Option { "fill",          "<RRGGBBAA>", Section::Pack,    kPacked,   nullptr,
+            Option { "fill",          "<RRGGBBAA>", Section::Pack,    kPacked,   IsColour,
                      "Colour of the pixels no region covers, as stored", "00000000" },
             Option { "pot",           "",           Section::Pack,    kPacked,   IsToggle,
                      "Round each side of a slice up to a power of two", "on" },

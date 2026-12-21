@@ -21,36 +21,38 @@ namespace Studio::Texture
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Profile::Extent Profile::Extent::From(ConstRef<Environment> Environment, Text Name)
+    Bool Profile::Extent::Parse(Text Value, Ref<Extent> Output)
     {
-        const Text Value = Environment.GetText(Name, Text::Empty());
-
-        // A missing switch is not an error, it just keeps the default.
-        if (Value.IsEmpty())
-        {
-            return Profile::Extent();
-        }
-
         UInt         Cursor = 0;
         const UInt32 Width  = StrExtractNumber<10, UInt32>(Value, Cursor);
 
         if (Cursor >= Value.GetSize() || (Value[Cursor] != 'x' && Value[Cursor] != 'X'))
         {
-            LOG_E("Texture: '--{0}' expects '<width>x<height>', which '{1}' is not", Name, Value);
-
-            return Profile::Extent();
+            return false;
         }
         ++Cursor;
 
         const UInt32 Height = StrExtractNumber<10, UInt32>(Value, Cursor);
 
-        if (Width == 0 || Height == 0 || Width > 0xFFFF || Height > 0xFFFF)
+        if (Cursor != Value.GetSize() || Width == 0 || Height == 0 || Width > 0xFFFF || Height > 0xFFFF)
         {
-            LOG_E("Texture: '--{0}' was given '{1}', which is too small or too large", Name, Value);
-
-            return Profile::Extent();
+            return false;
         }
-        return Profile::Extent(static_cast<UInt16>(Width), static_cast<UInt16>(Height));
+
+        Output = Extent(static_cast<UInt16>(Width), static_cast<UInt16>(Height));
+        return true;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Profile::Extent Profile::Extent::From(ConstRef<Environment> Environment, Text Name)
+    {
+        // A switch that is missing or cannot be read keeps the default.
+        Extent Result;
+        Parse(Environment.GetText(Name, Text::Empty()), Result);
+
+        return Result;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -58,7 +60,15 @@ namespace Studio::Texture
 
     Profile Profile::From(ConstRef<Environment> Environment)
     {
-        Profile Result;
+        return From(Environment, Profile());
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    Profile Profile::From(ConstRef<Environment> Environment, ConstRef<Profile> Base)
+    {
+        Profile Result = Base;
         Result.Format   = Environment.GetEnum<ZyGraphic::TextureFormat>("format", Result.Format);
         Result.Mipmaps  = Environment.GetBool("mipmaps",    Result.Mipmaps);
         Result.Opacity  = Environment.GetBool("transparent", Result.Opacity);
@@ -69,8 +79,8 @@ namespace Studio::Texture
         Result.Layered  = Environment.GetBool("layered",    Result.Layered);
 
         // The two divisions differ in unit, a cube counted in faces and an array in texels.
-        Result.Cube     = Extent::From(Environment, "cube");
-        Result.Slice    = Extent::From(Environment, "array");
+        Extent::Parse(Environment.GetText("cube",  Text::Empty()), Result.Cube);
+        Extent::Parse(Environment.GetText("array", Text::Empty()), Result.Slice);
 
         return Result;
     }

@@ -40,6 +40,13 @@ namespace Studio::Texture
                 return Width > 0 && Height > 0;
             }
 
+            /// \brief Reads an extent written as `<width>x<height>`, with nothing after it.
+            ///
+            /// \param Value  The text to read.
+            /// \param Output Receives the extent, left untouched when the text is not one.
+            /// \return `true` if both sides are whole numbers from 1 to 65535, otherwise `false`.
+            static Bool Parse(Text Value, Ref<Extent> Output);
+
             /// \brief Reads an extent typed as `<width>x<height>`.
             ///
             /// \param Environment The parsed switches.
@@ -54,7 +61,7 @@ namespace Studio::Texture
         /// `true` to generate a full mip chain down to 1x1, `false` to write the base level alone.
         Bool                     Mipmaps  = false;
 
-        /// `true` if alpha is opacity, which weighs each texel's colour down the mips, `false` if it holds data.
+        /// `true` if alpha is opacity, which bleeds colour into clear texels and weighs mips, `false` if it holds data.
         Bool                     Opacity  = false;
 
         /// The alpha an alpha test cuts at, whose share of passing texels every mip keeps, or zero to keep none.
@@ -91,10 +98,17 @@ namespace Studio::Texture
             return Layout;
         }
 
-        /// \brief Reads the settings from a command line, or from any settings bag with the same accessors.
+        /// \brief Reads the settings from a command line.
         ///
         /// \param Environment The parsed switches.
         /// \return The settings, left at their defaults where a switch is missing.
         static Profile From(ConstRef<Environment> Environment);
+
+        /// \brief Reads the settings from a command line over ones already held, as a tracker holds its own.
+        ///
+        /// \param Environment The parsed switches.
+        /// \param Base        The settings to start from.
+        /// \return The settings, left as \p Base has them where a switch is missing.
+        static Profile From(ConstRef<Environment> Environment, ConstRef<Profile> Base);
     };
 }

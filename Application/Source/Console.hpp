@@ -29,7 +29,7 @@ namespace Studio::Application
     {
     public:
 
-        /// \brief Constructs the console with every importer the build enables.
+        /// \brief Constructs the console and the baker of each kind of asset.
         ///
         /// \param Scheduler The job pool, which must outlive the console.
         explicit Console(Ref<ZyJob::Service> Scheduler);
@@ -151,9 +151,8 @@ namespace Studio::Application
         ///
         /// \param Operand The file or folder.
         /// \param Accepts The test a file's extension passes to be taken from a folder.
-        /// \param Skip    The file to leave out.
         /// \param Output  Receives the sources.
-        void Collect(Text Operand, Bool (* Accepts)(Text Type), Text Skip, Ref<Sequence<Str>> Output) const;
+        void Collect(Text Operand, Bool (* Accepts)(Text Type), Ref<Sequence<Str>> Output) const;
 
     private:
 

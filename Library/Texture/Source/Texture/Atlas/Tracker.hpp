@@ -131,26 +131,8 @@ namespace Studio::Texture
         /// The layout the texture is written as, a flat atlas or an array of pages.
         ZyGraphic::TextureLayout Layout   = ZyGraphic::TextureLayout::Texture2D;
 
-        /// The format the texture is written in, or `Unspecified` to take the first source's.
-        ZyGraphic::TextureFormat Format   = ZyGraphic::TextureFormat::Unspecified;
-
-        /// `true` to generate a full mip chain down to 1x1, `false` to write the base level alone.
-        Bool                     Mipmaps  = false;
-
-        /// `true` if the sources hold linear values, `false` for colour art authored in sRGB.
-        Bool                     Linear   = true;
-
-        /// `true` to LZ4-compress the payload when it comes out smaller, `false` to store it raw.
-        Bool                     Compress = true;
-
-        /// `true` if alpha is opacity, which weighs each texel's colour down the mips, `false` if it holds data.
-        Bool                     Opacity  = false;
-
-        /// The alpha an alpha test cuts at, whose share of passing texels every mip keeps, or zero to keep none.
-        Real32                   Cutoff   = 0.0f;
-
-        /// `true` if the texels are tangent-space normals, renormalised in every mip, `false` for anything else.
-        Bool                     Normal   = false;
+        /// The settings the texture is written with, whose format the first source gives while `Unspecified`.
+        Profile                  Settings;
 
         /// The width of every slice, in pixels.
         UInt16                   Width    = 0;

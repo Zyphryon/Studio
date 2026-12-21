@@ -11,14 +11,15 @@ libraries, so an editor can bake, pack and preview without shelling out.
 ## ✨ Features
 
 - **Textures** — PNG, JPEG, TGA, BMP and HDR (or a baked `.tex`) into any engine texture format, with an optional
-  mip chain filtered in linear light, LZ4 compression, cube maps and arrays cut from a grid. Mips can weigh colour
-  by alpha, keep an alpha test's coverage, and renormalise a normal map.
+  mip chain filtered in linear light, LZ4 compression, cube maps and arrays cut from a grid. Clear texels can take
+  the colour beside them, so filtering shows no fringe, and mips can weigh colour by alpha, keep an alpha test's
+  coverage, and renormalise a normal map.
 - **Atlases and arrays** — `pack` places images with MaxRects into an atlas or one slice each into an array
   (stretched to the slice, centred, or shrunk to fit with `--fit`), and writes a tracker beside the texture. Edit the tracker by hand, and `build` draws it again. Slots keep their slice,
   arrays grow with headroom, and channels can be packed from other images (a height into alpha, say).
 - **Generated maps** — tangent-space normal maps (Sobel, Scharr, Prewitt or central differences, over several
   octaves) and greyscale relief maps (levels, contrast, gamma and a shaped bevel from the outline), both from one
-  image read as a height.
+  image read as a height. A normal map written as a `.tex` renormalises its mips unless `--no-normal` is typed.
 - **Models** — FBX into a `.mdl` manifest with its `.msh` mesh, `.skl` skeleton and one `.anm` per clip, with
   MikkTSpace tangents, a chosen set of vertex attributes, clips that play once and hold, and levels of detail
   that are each checked against the source before they are kept. A material named after a `.mtl` file of a library

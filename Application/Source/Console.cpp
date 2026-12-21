@@ -26,53 +26,14 @@ namespace Studio::Application
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static Bool Store(Text Target, ConstSpan<Byte> Bytes)
-    {
-        Filesystem::Ensure(Target);
-
-        if (Filesystem::Write(Target, Bytes) != Filesystem::Result::Success)
-        {
-            LOG_E("Texture: failed to write '{0}'", Target);
-
-            return false;
-        }
-        return true;
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-    static Bool ReadTracker(ConstRef<Environment> Parsed, Ref<Texture::Tracker> Output)
+    static void ReadTracker(ConstRef<Environment> Parsed, Ref<Texture::Tracker> Output)
     {
         Output.Headroom = Parsed.GetNumber<UInt16>("headroom", Output.Headroom);
 
-        if (!Parsed.Contains("fill"))
+        if (Parsed.Contains("fill"))
         {
-            return true;
+            Output.Fill = IntColor8::FromHexadecimal(Parsed.GetText("fill", Text::Empty()));
         }
-
-        const Text Value  = Parsed.GetText("fill", Text::Empty());
-        const Text Digits = StrStartsWith(Value, "#") ? Value.Slice(1) : Value;
-
-        // FromHexadecimal reads anything as a colour, so the digits are checked first to refuse a typo.
-        Bool Valid = Digits.GetSize() == 6 || Digits.GetSize() == 8;
-
-        for (UInt Index = 0; Valid && Index < Digits.GetSize(); ++Index)
-        {
-            const Char Digit = Digits[Index];
-
-            Valid = (Digit >= '0' && Digit <= '9') || (Digit >= 'a' && Digit <= 'f') || (Digit >= 'A' && Digit <= 'F');
-        }
-
-        if (!Valid)
-        {
-            LOG_E("Texture: '--fill' expects 'RRGGBB' or 'RRGGBBAA' in hexadecimal, which '{0}' is not", Value);
-
-            return false;
-        }
-
-        Output.Fill = IntColor8::FromHexadecimal(Value);
-        return true;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -138,10 +99,11 @@ namespace Studio::Application
 
     template<typename Callable>
     static Outcome Generate(
-        ConstRef<Texture::Baker> Instance,
-        ConstRef<Environment>    Parsed,
-        Text                     Suffix,
-        AnyRef<Callable>         Draw)
+        ConstRef<Texture::Baker>   Instance,
+        ConstRef<Environment>      Parsed,
+        ConstRef<Texture::Profile> Settings,
+        Text                       Suffix,
+        AnyRef<Callable>           Draw)
     {
         static constexpr Array<Text, 2> kTypes = { Texture::Picture::kOutput, Texture::Exporter::kOutput };
 
@@ -152,9 +114,16 @@ namespace Studio::Application
             return Outcome::Misuse;
         }
 
-        const Text             Source   = Parsed.GetOperands()[1];
-        const Texture::Profile Settings = Texture::Profile::From(Parsed);
-        const Texture::Surface Decoded  = Instance.Load(Source, Settings);
+        // A grey source is read into four channels, so it gives the height and the mask it would as colour.
+        Texture::Profile Reading = Settings;
+
+        if (!ZyGraphic::GetTextureMetadata(Settings.Format).IsSRGB)
+        {
+            Reading.Format = ZyGraphic::TextureFormat::RGBA8UIntNorm;
+        }
+
+        const Text             Source  = Parsed.GetOperands()[1];
+        const Texture::Surface Decoded = Instance.Load(Source, Reading);
 
         if (!Decoded.IsValid())
         {
@@ -195,9 +164,7 @@ namespace Studio::Application
         Sequence<Texture::Bitmap> Slices;
 
         // A block format is drawn into its plain source, which the baker then encodes.
-        const ZyGraphic::TextureFormat Plain = Texture::Encoder::IsSupported(Output.Format)
-            ? Texture::Encoder::GetSource(Output.Format)
-            : Output.Format;
+        const ZyGraphic::TextureFormat Plain = Texture::Encoder::GetSource(Output.Format);
 
         for (ConstRef<Texture::Bitmap> Slice : Decoded.Slices)
         {
@@ -212,7 +179,7 @@ namespace Studio::Application
 
         const Blob Bytes = Instance.Encode(Move(Slices), Output.GetLayout(Decoded.Layout), Output);
 
-        if (Bytes == nullptr || !Store(Destination, Bytes))
+        if (Bytes == nullptr || !Texture::Baker::Store(Destination, Bytes))
         {
             return Outcome::Failure;
         }
@@ -371,7 +338,7 @@ namespace Studio::Application
 
         for (UInt Index = 1; Index < (Single ? 2 : Operands.GetSize()); ++Index)
         {
-            Collect(Operands[Index], IsSource, Text::Empty(), Sources);
+            Collect(Operands[Index], IsSource, Sources);
         }
 
         if (Sources.IsEmpty())
@@ -504,36 +471,32 @@ namespace Studio::Application
             return Outcome::Misuse;
         }
 
-        const Texture::Profile Settings = Texture::Profile::From(Parsed);
-
         const Text Folder  = Path::GetFolder(Output);
         const Str  Derived = Path::Derive(Output, Text::Empty(), Texture::Exporter::kOutput);
         const Text Image   = Parsed.GetText("texture", Derived);
 
         // The texture's settings are kept with the tracker, so a later build writes it the same way.
         Texture::Tracker Atlas;
-        Atlas.Mipmaps  = Settings.Mipmaps;
-        Atlas.Linear   = Settings.Linear;
-        Atlas.Compress = Settings.Compress;
-        Atlas.Opacity  = Settings.Opacity;
-        Atlas.Cutoff   = Settings.Cutoff;
-        Atlas.Normal   = Settings.Normal;
+        Atlas.Settings = Texture::Profile::From(Parsed);
 
         if (!Texture::Tracker::Relate(Folder, Image, Atlas.Texture))
         {
             return Outcome::Misuse;
         }
 
-        if (!ReadTracker(Parsed, Atlas))
+        ReadTracker(Parsed, Atlas);
+
+        // A folder gives its images but not a texture a bake wrote there, which is packed only when named.
+        const auto IsImage = [](Text Type)
         {
-            return Outcome::Misuse;
-        }
+            return Texture::Importer::Accepts(Type) && IsSource(Type);
+        };
 
         Sequence<Str> Sources;
 
         for (UInt Index = 1; Index < Operands.GetSize(); ++Index)
         {
-            Collect(Operands[Index], Texture::Importer::Accepts, Image, Sources);
+            Collect(Operands[Index], IsImage, Sources);
         }
 
         if (Sources.IsEmpty())
@@ -543,7 +506,7 @@ namespace Studio::Application
             return Outcome::Misuse;
         }
 
-        Texture::Composer Drawer(mTextures, Folder, Settings);
+        Texture::Composer Drawer(mTextures, Folder, Atlas.Settings);
 
         for (ConstRef<Str> Source : Sources)
         {
@@ -607,8 +570,6 @@ namespace Studio::Application
             return Outcome::Misuse;
         }
 
-        Texture::Profile Settings = Texture::Profile::From(Parsed);
-
         const Text Output = Operands[1];
         const Text Folder = Path::GetFolder(Output);
 
@@ -619,40 +580,20 @@ namespace Studio::Application
             return Outcome::Failure;
         }
 
-        // A format, fill or headroom typed on the command line wins over the tracker's own.
-        if (Settings.Format != ZyGraphic::TextureFormat::Unspecified)
-        {
-            Atlas.Format = Settings.Format;
-        }
+        // A tracker keeps its layering as its layout, which a repack lays out flat again, so it is read back first.
+        Atlas.Settings.Layered = Atlas.Layout == ZyGraphic::TextureLayout::Texture2DArray;
 
-        // So does any of the texture's settings, which otherwise carry over from the tracker, its layering included.
-        Atlas.Mipmaps     = Parsed.Contains("mipmaps")     ? Settings.Mipmaps  : Atlas.Mipmaps;
-        Atlas.Linear      = Parsed.Contains("linear")      ? Settings.Linear   : Atlas.Linear;
-        Atlas.Compress    = Parsed.Contains("compressed")  ? Settings.Compress : Atlas.Compress;
-        Atlas.Opacity     = Parsed.Contains("transparent") ? Settings.Opacity  : Atlas.Opacity;
-        Atlas.Cutoff      = Parsed.Contains("cutoff")      ? Settings.Cutoff   : Atlas.Cutoff;
-        Atlas.Normal      = Parsed.Contains("normal")      ? Settings.Normal   : Atlas.Normal;
-        Settings.Mipmaps  = Atlas.Mipmaps;
-        Settings.Linear   = Atlas.Linear;
-        Settings.Compress = Atlas.Compress;
-        Settings.Opacity  = Atlas.Opacity;
-        Settings.Cutoff   = Atlas.Cutoff;
-        Settings.Normal   = Atlas.Normal;
-        Settings.Layered  = Parsed.Contains("layered")
-            ? Settings.Layered
-            : Atlas.Layout == ZyGraphic::TextureLayout::Texture2DArray;
+        // A setting, fill or headroom typed on the command line wins over the tracker's own.
+        Atlas.Settings = Texture::Profile::From(Parsed, Atlas.Settings);
 
-        if (!ReadTracker(Parsed, Atlas))
-        {
-            return Outcome::Misuse;
-        }
+        ReadTracker(Parsed, Atlas);
 
         if (Atlas.Texture.IsEmpty())
         {
             Atlas.Texture = Path::Derive(Path::GetStem(Output), Text::Empty(), Texture::Exporter::kOutput);
         }
 
-        Texture::Composer Drawer(mTextures, Folder, Settings);
+        Texture::Composer Drawer(mTextures, Folder, Atlas.Settings);
 
         if (Parsed.GetBool("repack", false))
         {
@@ -718,7 +659,11 @@ namespace Studio::Application
     {
         const Texture::Normal::Settings Knobs = Texture::Normal::Settings::From(Parsed);
 
-        return Generate(mTextures, Parsed, "_normal", [&](ConstRef<Texture::Canvas> Source)
+        // A normal map is all the command draws, so its mips are renormalised unless that is turned off.
+        Texture::Profile Settings = Texture::Profile::From(Parsed);
+        Settings.Normal = Parsed.GetBool("normal", true);
+
+        return Generate(mTextures, Parsed, Settings, "_normal", [&](ConstRef<Texture::Canvas> Source)
         {
             return Texture::Normal::Generate(Source, Knobs);
         });
@@ -729,9 +674,10 @@ namespace Studio::Application
 
     Outcome Console::Relief(ConstRef<Environment> Parsed) const
     {
-        const Texture::Relief::Settings Knobs = Texture::Relief::Settings::From(Parsed);
+        const Texture::Relief::Settings Knobs    = Texture::Relief::Settings::From(Parsed);
+        const Texture::Profile          Settings = Texture::Profile::From(Parsed);
 
-        return Generate(mTextures, Parsed, "_relief", [&](ConstRef<Texture::Canvas> Source)
+        return Generate(mTextures, Parsed, Settings, "_relief", [&](ConstRef<Texture::Canvas> Source)
         {
             return Texture::Relief::Generate(Source, Knobs);
         });
@@ -800,7 +746,7 @@ namespace Studio::Application
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    void Console::Collect(Text Operand, Bool (* Accepts)(Text Type), Text Skip, Ref<Sequence<Str>> Output) const
+    void Console::Collect(Text Operand, Bool (* Accepts)(Text Type), Ref<Sequence<Str>> Output) const
     {
         const Text    Folder = StrTrimRight(StrTrimRight(Operand, '/'), '\\');
         Sequence<Str> Found;
@@ -814,10 +760,7 @@ namespace Studio::Application
                 File.Append('/');
                 File.Append(Record.Name);
 
-                if (!StrEqualCaseInsensitive(File, Skip))
-                {
-                    Found.Append(Move(File));
-                }
+                Found.Append(Move(File));
             }
             return true;
         });

@@ -86,6 +86,7 @@ namespace Studio::Application
         Write("");
         Write("Normal switches:");
         Show(Section::Normal);
+        Write("  Into a '.{0}', normal turns '--normal' on unless '--no-normal' is typed.", Texture::Exporter::kOutput);
         Write("");
         Write("Relief switches (and '--channel', '--invert', '--blur', '--wrap', '--masked' as for normal maps):");
         Show(Section::Relief);
@@ -297,17 +298,21 @@ namespace Studio::Application
 
     Bool Usage::IsExtent(Text Value)
     {
-        UInt         Cursor = 0;
-        const UInt32 Width  = StrExtractNumber<10, UInt32>(Value, Cursor);
+        Texture::Profile::Extent Extent;
 
-        if (Cursor >= Value.GetSize() || (Value[Cursor] != 'x' && Value[Cursor] != 'X'))
-        {
-            return false;
-        }
-        ++Cursor;
+        return Texture::Profile::Extent::Parse(Value, Extent);
+    }
 
-        const UInt32 Height = StrExtractNumber<10, UInt32>(Value, Cursor);
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-        return Cursor == Value.GetSize() && Width > 0 && Height > 0 && Width <= 0xFFFF && Height <= 0xFFFF;
+    Bool Usage::IsColour(Text Value)
+    {
+        const Text Digits = StrStartsWith(Value, "#") ? Value.Slice(1) : Value;
+
+        UInt Cursor = 0;
+        StrExtractNumber<16, UInt32>(Digits, Cursor);
+
+        return Cursor == Digits.GetSize() && (Cursor == 6 || Cursor == 8);
     }
 }

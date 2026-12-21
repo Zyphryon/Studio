@@ -81,57 +81,11 @@ namespace Studio::Texture
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    static void Bleed(Ref<Canvas> Page, UInt32 Left, UInt32 Top, UInt32 Right, UInt32 Bottom)
-    {
-        const UInt32 Width = Right - Left;
-
-        Sequence<Bool>   Reached;
-        Sequence<UInt32> Queue;
-        Reached.Fill(false, static_cast<UInt>(Width) * (Bottom - Top));
-
-        for (UInt32 Y = Top; Y < Bottom; ++Y)
-        {
-            for (UInt32 X = Left; X < Right; ++X)
-            {
-                if (Page.Get(X, Y).GetAlpha() > 0.0f)
-                {
-                    Reached[(Y - Top) * Width + (X - Left)] = true;
-                    Queue.Append((Y - Top) * Width + (X - Left));
-                }
-            }
-        }
-
-        // A walk outward from every texel that shows reaches each unseen one first from the nearest that shows.
-        for (UInt Next = 0; Next < Queue.GetSize(); ++Next)
-        {
-            const UInt32 FromX = Queue[Next] % Width;
-            const UInt32 FromY = Queue[Next] / Width;
-            const Color  From  = Page.Get(Left + FromX, Top + FromY);
-
-            for (UInt32 Y = (FromY > 0 ? FromY - 1 : 0); Y <= FromY + 1 && Top + Y < Bottom; ++Y)
-            {
-                for (UInt32 X = (FromX > 0 ? FromX - 1 : 0); X <= FromX + 1 && Left + X < Right; ++X)
-                {
-                    if (!Reached[Y * Width + X])
-                    {
-                        Reached[Y * Width + X] = true;
-                        Queue.Append(Y * Width + X);
-
-                        Page.Set(Left + X, Top + Y, Color(From.GetRed(), From.GetGreen(), From.GetBlue(), 0.0f));
-                    }
-                }
-            }
-        }
-    }
-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
     Composer::Composer(ConstRef<Baker> Baker, Text Folder, ConstRef<Profile> Profile)
         : mBaker   { Baker },
           mFolder  { Folder },
           mProfile { Profile },
-          mFirst   { ZyGraphic::TextureFormat::Unspecified }
+          mFormat  { Profile.Format }
     {
     }
 
@@ -218,9 +172,9 @@ namespace Studio::Texture
         }
 
         // The format is settled before drawing, since the fill is given as that format stores it.
-        if (Atlas.Format == ZyGraphic::TextureFormat::Unspecified)
+        if (Atlas.Settings.Format == ZyGraphic::TextureFormat::Unspecified)
         {
-            Atlas.Format = (mProfile.Format != ZyGraphic::TextureFormat::Unspecified) ? mProfile.Format : mFirst;
+            Atlas.Settings.Format = mFormat;
         }
 
         // Only an array can grow, so a flat atlas with a region past its one slice is refused below.
@@ -229,35 +183,12 @@ namespace Studio::Texture
             Atlas.Slices = Atlas.GetDepth();
         }
 
-        const Color Fill = ZyGraphic::GetTextureMetadata(Atlas.Format).IsSRGB
+        const Color Fill = ZyGraphic::GetTextureMetadata(Atlas.Settings.Format).IsSRGB
             ? Color::FromColor8(Atlas.Fill).ToLinear()
             : Color::FromColor8(Atlas.Fill);
 
-        Sequence<Canvas> Pages;
-
-        for (UInt16 Slice = 0; Slice < Atlas.Slices; ++Slice)
-        {
-            Ref<Canvas> Page = Pages.Append(Atlas.Width, Atlas.Height);
-
-            // A new canvas is already transparent, the default fill.
-            if (Atlas.Fill == IntColor8::Transparent())
-            {
-                continue;
-            }
-
-            for (UInt32 Y = 0; Y < Atlas.Height; ++Y)
-            {
-                for (UInt32 X = 0; X < Atlas.Width; ++X)
-                {
-                    Page.Set(X, Y, Fill);
-                }
-            }
-        }
-
         for (ConstRef<Region> Entry : Atlas.Regions)
         {
-            ConstRef<Area> Place = Entry.Rect;
-
             if (Entry.Slice >= Atlas.Slices)
             {
                 LOG_E("Texture: '{0}' sits on slice {1} of a flat texture, which has only one",
@@ -265,82 +196,94 @@ namespace Studio::Texture
 
                 return false;
             }
-
-            if (Place.X + Place.Width > Atlas.Width || Place.Y + Place.Height > Atlas.Height)
-            {
-                LOG_E("Texture: '{0}' sits outside its {1}x{2} slice", Entry.Name, Atlas.Width, Atlas.Height);
-
-                return false;
-            }
-
-            Canvas Cut = Crop(Fetch(Entry.Source, false)->Slices[Entry.Layer], Entry.From);
-
-            if (!Cut.IsValid())
-            {
-                LOG_E("Texture: '{0}' could not be read from its source", Entry.Name);
-
-                return false;
-            }
-
-            // A region placed at another size, as in an array, is resized to fit.
-            Cut = Fit(Move(Cut), Place.Width, Place.Height);
-
-            // A channel is taken from the whole of its source, fitted to the region the same way.
-            for (ConstRef<Splice> Graft : Entry.Channels)
-            {
-                Canvas Plane = Canvas::From(Fetch(Graft.Source, true)->Slices.GetFront());
-
-                Transfer(Cut, Fit(Move(Plane), Place.Width, Place.Height), Graft.Target, Graft.Origin);
-            }
-
-            Ref<Canvas> Page = Pages[Entry.Slice];
-            Page.Blit(Cut, 0, 0, Place.Width, Place.Height, Place.X, Place.Y);
-
-            // The edge is repeated outward, so a filter reading past the region samples its own edge, not a neighbour.
-            const SInt32 Reach = Atlas.Extrude;
-
-            for (SInt32 Y = -Reach; Y < Place.Height + Reach; ++Y)
-            {
-                for (SInt32 X = -Reach; X < Place.Width + Reach; ++X)
-                {
-                    const Bool   Inside = X >= 0 && Y >= 0 && X < Place.Width && Y < Place.Height;
-                    const SInt32 ToX    = Place.X + X;
-                    const SInt32 ToY    = Place.Y + Y;
-
-                    if (!Inside && ToX >= 0 && ToY >= 0 && ToX < Atlas.Width && ToY < Atlas.Height)
-                    {
-                        Page.Set(ToX, ToY, Cut.Fetch(X, Y, false));
-                    }
-                }
-            }
-
-            // A filter mixes the colour of an unseen texel into the edge, so each takes the nearest shown texel's.
-            if (mProfile.Opacity)
-            {
-                const SInt32 Margin = Reach + Atlas.Padding;
-
-                Bleed(Page,
-                    Max(Place.X - Reach, 0),
-                    Max(Place.Y - Reach, 0),
-                    Min(Place.X + Place.Width  + Margin, static_cast<SInt32>(Atlas.Width)),
-                    Min(Place.Y + Place.Height + Margin, static_cast<SInt32>(Atlas.Height)));
-            }
         }
 
         Output.Clear();
 
         // A block format is written from its plain source, which the exporter then encodes.
-        const ZyGraphic::TextureFormat Plain = Encoder::IsSupported(Atlas.Format) ? Encoder::GetSource(Atlas.Format) : Atlas.Format;
+        const ZyGraphic::TextureFormat Plain = Encoder::GetSource(Atlas.Settings.Format);
 
-        for (ConstRef<Canvas> Page : Pages)
+        // Each slice is drawn and converted before the next, so only one is ever held as floats.
+        for (UInt16 Slice = 0; Slice < Atlas.Slices; ++Slice)
         {
-            Bitmap Slice = Page.To(Plain);
+            Canvas Page(Atlas.Width, Atlas.Height);
 
-            if (Slice.GetPixels().IsEmpty())
+            // A new canvas is already transparent, the default fill.
+            if (Atlas.Fill != IntColor8::Transparent())
+            {
+                for (UInt32 Y = 0; Y < Atlas.Height; ++Y)
+                {
+                    for (UInt32 X = 0; X < Atlas.Width; ++X)
+                    {
+                        Page.Set(X, Y, Fill);
+                    }
+                }
+            }
+
+            for (ConstRef<Region> Entry : Atlas.Regions)
+            {
+                if (Entry.Slice != Slice)
+                {
+                    continue;
+                }
+
+                ConstRef<Area> Place = Entry.Rect;
+
+                if (Place.X + Place.Width > Atlas.Width || Place.Y + Place.Height > Atlas.Height)
+                {
+                    LOG_E("Texture: '{0}' sits outside its {1}x{2} slice", Entry.Name, Atlas.Width, Atlas.Height);
+
+                    return false;
+                }
+
+                Canvas Cut = Crop(Fetch(Entry.Source, false)->Slices[Entry.Layer], Entry.From);
+
+                if (!Cut.IsValid())
+                {
+                    LOG_E("Texture: '{0}' could not be read from its source", Entry.Name);
+
+                    return false;
+                }
+
+                // A region placed at another size, as in an array, is resized to fit.
+                Cut = Fit(Move(Cut), Place.Width, Place.Height);
+
+                // A channel is taken from the whole of its source, fitted to the region the same way.
+                for (ConstRef<Splice> Graft : Entry.Channels)
+                {
+                    Canvas Plane = Canvas::From(Fetch(Graft.Source, true)->Slices.GetFront());
+
+                    Transfer(Cut, Fit(Move(Plane), Place.Width, Place.Height), Graft.Target, Graft.Origin);
+                }
+
+                Page.Blit(Cut, 0, 0, Place.Width, Place.Height, Place.X, Place.Y);
+
+                // The edge is repeated outward, so a filter reading past the region samples its own edge.
+                const SInt32 Reach = Atlas.Extrude;
+
+                for (SInt32 Y = -Reach; Y < Place.Height + Reach; ++Y)
+                {
+                    for (SInt32 X = -Reach; X < Place.Width + Reach; ++X)
+                    {
+                        const Bool   Inside = X >= 0 && Y >= 0 && X < Place.Width && Y < Place.Height;
+                        const SInt32 ToX    = Place.X + X;
+                        const SInt32 ToY    = Place.Y + Y;
+
+                        if (!Inside && ToX >= 0 && ToY >= 0 && ToX < Atlas.Width && ToY < Atlas.Height)
+                        {
+                            Page.Set(ToX, ToY, Cut.Fetch(X, Y, false));
+                        }
+                    }
+                }
+            }
+
+            Bitmap Drawn = Page.To(Plain);
+
+            if (Drawn.GetPixels().IsEmpty())
             {
                 return false;
             }
-            Output.Append(Move(Slice));
+            Output.Append(Move(Drawn));
         }
         return true;
     }
@@ -361,7 +304,7 @@ namespace Studio::Texture
 
         // The slices are already in the tracker's format, so the texture is written in it rather than inferred again.
         Profile Written = mProfile;
-        Written.Format = Atlas.Format;
+        Written.Format = Atlas.Settings.Format;
 
         return mBaker.Encode(Move(Slices), Atlas.Layout, Written);
     }
@@ -387,12 +330,8 @@ namespace Studio::Texture
 
         const Str Target = Tracker::Resolve(mFolder, Atlas.Texture);
 
-        Filesystem::Ensure(Target);
-
-        if (Filesystem::Write(Target, Bytes) != Filesystem::Result::Success)
+        if (!Baker::Store(Target, Bytes))
         {
-            LOG_E("Texture: failed to write '{0}'", Target);
-
             return false;
         }
 
@@ -417,7 +356,7 @@ namespace Studio::Texture
     ConstPtr<Surface> Composer::Fetch(Text Source, Bool Data)
     {
         // A channel holds plain numbers such as a height, read apart whenever colour takes a curve or a format.
-        const Bool Apart = Data && (!mProfile.Linear || mProfile.Format != ZyGraphic::TextureFormat::Unspecified);
+        const Bool Apart = Data && (!mProfile.Linear || mFormat != ZyGraphic::TextureFormat::Unspecified);
 
         Ref<Table<Str, Surface>> Cache = Apart ? mData : mSources;
 
@@ -425,9 +364,10 @@ namespace Studio::Texture
 
         if (Found == nullptr)
         {
+            // A colour source is read in the atlas's format, which the first one sets when none is asked for.
             Profile Settings = mProfile;
             Settings.Linear |= Data;
-            Settings.Format  = Data ? ZyGraphic::TextureFormat::Unspecified : Settings.Format;
+            Settings.Format  = Data ? ZyGraphic::TextureFormat::Unspecified : mFormat;
 
             Surface Decoded = mBaker.Load(Tracker::Resolve(mFolder, Source), Settings);
 
@@ -440,9 +380,9 @@ namespace Studio::Texture
             Found = Cache.Find(Source);
         }
 
-        if (!Data && mFirst == ZyGraphic::TextureFormat::Unspecified)
+        if (!Data && mFormat == ZyGraphic::TextureFormat::Unspecified)
         {
-            mFirst = Found->Slices.GetFront().GetFormat();
+            mFormat = Found->Slices.GetFront().GetFormat();
         }
         return Found;
     }

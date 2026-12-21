@@ -162,7 +162,6 @@ namespace Studio::Texture
         Tracker Result;
         Result.Texture  = Str(Root.GetString("Texture"));
         Result.Layout   = Root.GetEnum("Layout",  Result.Layout);
-        Result.Format   = Root.GetEnum("Format",  Result.Format);
         Result.Width    = Root.GetNumber<UInt16>("Width",   0);
         Result.Height   = Root.GetNumber<UInt16>("Height",  0);
         Result.Slices   = Max<UInt16>(Root.GetNumber<UInt16>("Slices", 1), 1);
@@ -171,12 +170,14 @@ namespace Studio::Texture
         Result.Mode     = Root.GetEnum("Mode", Result.Mode);
         Result.Fit      = Root.GetEnum("Fit",  Result.Fit);
         Result.Headroom = Root.GetNumber<UInt16>("Headroom", 1);
-        Result.Mipmaps  = Root.GetBool("Mipmaps",  Result.Mipmaps);
-        Result.Linear   = Root.GetBool("Linear",   Result.Linear);
-        Result.Compress = Root.GetBool("Compress", Result.Compress);
-        Result.Opacity  = Root.GetBool("Opacity",  Result.Opacity);
-        Result.Cutoff   = Root.GetNumber<Real32>("Cutoff", Result.Cutoff);
-        Result.Normal   = Root.GetBool("Normal",   Result.Normal);
+
+        Result.Settings.Format   = Root.GetEnum("Format",   Result.Settings.Format);
+        Result.Settings.Mipmaps  = Root.GetBool("Mipmaps",  Result.Settings.Mipmaps);
+        Result.Settings.Linear   = Root.GetBool("Linear",   Result.Settings.Linear);
+        Result.Settings.Compress = Root.GetBool("Compress", Result.Settings.Compress);
+        Result.Settings.Opacity  = Root.GetBool("Opacity",  Result.Settings.Opacity);
+        Result.Settings.Cutoff   = Root.GetNumber<Real32>("Cutoff", Result.Settings.Cutoff);
+        Result.Settings.Normal   = Root.GetBool("Normal",   Result.Settings.Normal);
 
         if (const JsonArray Fill = Root.GetArray("Fill"); !Fill.IsNullOrEmpty() && Fill.GetSize() == 4)
         {
@@ -280,15 +281,15 @@ namespace Studio::Texture
         Root.SetNumber<UInt32>("Version", kVersion);
         Root.SetString("Texture", Texture);
         Root.SetEnum("Layout",  Layout);
-        Root.SetEnum("Format",  Format);
+        Root.SetEnum("Format",  Settings.Format);
         Root.SetNumber<UInt16>("Width",   Width);
         Root.SetNumber<UInt16>("Height",  Height);
         Root.SetNumber<UInt16>("Slices",  Slices);
         Root.SetNumber<UInt16>("Padding", Padding);
         Root.SetNumber<UInt16>("Extrude", Extrude);
-        Root.SetBool("Mipmaps",  Mipmaps);
-        Root.SetBool("Linear",   Linear);
-        Root.SetBool("Compress", Compress);
+        Root.SetBool("Mipmaps",  Settings.Mipmaps);
+        Root.SetBool("Linear",   Settings.Linear);
+        Root.SetBool("Compress", Settings.Compress);
 
         // Fields left at their defaults are not written, so older trackers read back unchanged.
         if (Mode != Packer::Mode::Atlas)
@@ -301,19 +302,19 @@ namespace Studio::Texture
             Root.SetEnum("Fit", Fit);
         }
 
-        if (Opacity)
+        if (Settings.Opacity)
         {
-            Root.SetBool("Opacity", Opacity);
+            Root.SetBool("Opacity", Settings.Opacity);
         }
 
-        if (Cutoff > 0.0f)
+        if (Settings.Cutoff > 0.0f)
         {
-            Root.SetNumber<Real32>("Cutoff", Cutoff);
+            Root.SetNumber<Real32>("Cutoff", Settings.Cutoff);
         }
 
-        if (Normal)
+        if (Settings.Normal)
         {
-            Root.SetBool("Normal", Normal);
+            Root.SetBool("Normal", Settings.Normal);
         }
 
         if (Headroom > 1)

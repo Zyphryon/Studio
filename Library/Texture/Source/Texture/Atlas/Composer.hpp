@@ -31,7 +31,7 @@ namespace Studio::Texture
         ///
         /// \param Baker   The baker that reads the sources.
         /// \param Folder  The folder the sources are relative to.
-        /// \param Profile The settings to read and write with.
+        /// \param Profile The settings to read and write with, the tracker's own unless a host draws with others.
         Composer(ConstRef<Baker> Baker, Text Folder, ConstRef<Profile> Profile);
 
         /// \brief Reads every region's sources and fills in the sizes it leaves out.
@@ -84,6 +84,6 @@ namespace Studio::Texture
         ConstRef<Profile>        mProfile;
         Table<Str, Surface>      mSources;
         Table<Str, Surface>      mData;
-        ZyGraphic::TextureFormat mFirst;
+        ZyGraphic::TextureFormat mFormat;
     };
 }
