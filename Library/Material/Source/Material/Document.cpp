@@ -148,6 +148,14 @@ namespace Studio::Material
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+    Ref<Document::Pass> Document::Draw(Text Name)
+    {
+        return Lookup(Passes, Name);
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
     Bool Document::Remove(Text Name)
     {
         const UInt Textures = Bindings.RemoveSomeIf(Named(Name));
@@ -190,6 +198,17 @@ namespace Studio::Material
         const JsonObject Top(Root);
 
         Document Result;
+
+        if (const JsonObject Techniques = Top.GetObject("Technique"); Techniques.IsValid())
+        {
+            Techniques.ForEach([&](ConstRef<Str> Key, Ref<JsonValue> Node)
+            {
+                if (Node.IsString())
+                {
+                    Result.Draw(Key).Path = Str(Node.GetString());
+                }
+            });
+        }
 
         if (const JsonObject Images = Top.GetObject("Images"); Images.IsValid())
         {
@@ -258,8 +277,23 @@ namespace Studio::Material
         JsonObject Top(Root);
 
         // Each section is only written when something goes in it, as the loader treats a missing one as empty.
+        JsonObject Techniques;
         JsonObject Images;
         JsonObject Samplers;
+
+        for (ConstRef<Pass> Entry : Passes)
+        {
+            if (Entry.Path.IsEmpty())
+            {
+                continue;
+            }
+
+            if (!Techniques.IsValid())
+            {
+                Techniques = Top.SetObject("Technique");
+            }
+            Techniques.SetString(Entry.Name, Entry.Path);
+        }
 
         for (ConstRef<Binding> Entry : Bindings)
         {

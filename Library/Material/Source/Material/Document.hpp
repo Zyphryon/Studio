@@ -70,11 +70,24 @@ namespace Studio::Material
             Array<Real64, 4>   Value = Array<Real64, 4>(0.0, 0.0, 0.0, 0.0);
         };
 
+        /// \brief Represents one pass a material draws with a technique of its own, in place of the renderer's.
+        struct Pass final
+        {
+            /// The name the renderer knows the pass by.
+            Str Name;
+
+            /// The technique, relative to the material or a mounted url, empty when the renderer's own draws the pass.
+            Str Path;
+        };
+
         /// The textures and samplers, in the order they were authored.
         Sequence<Binding>  Bindings;
 
         /// The values, in the order they were authored.
         Sequence<Constant> Constants;
+
+        /// The passes drawn with a technique of the material's own, in the order they were authored.
+        Sequence<Pass>     Passes;
 
         /// \brief Gets the texture bound under a name, adding one bound to nothing if there is none yet.
         ///
@@ -87,6 +100,12 @@ namespace Studio::Material
         /// \param Name The name the technique declares the value under.
         /// \return The value, which stays valid until another is added or removed.
         Ref<Constant> Set(Text Name);
+
+        /// \brief Gets the pass drawn under a name, adding one the renderer's own technique draws if there is none yet.
+        ///
+        /// \param Name The name the renderer knows the pass by.
+        /// \return The pass, which stays valid until another is added or removed.
+        Ref<Pass> Draw(Text Name);
 
         /// \brief Removes the texture, sampler and value a name stands for.
         ///
