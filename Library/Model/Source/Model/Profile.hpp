@@ -67,7 +67,7 @@ namespace Studio::Model
         /// The samples per second a clip is resampled at, bent so a whole number of steps spans its length.
         Real32             Rate       = 30.0f;
 
-        /// The way the runtime reads between a clip's samples, Hermite tripling a clip to carry the source's slopes.
+        /// The way the runtime reads between a clip's samples, Hermite doubling a clip to carry the source's slopes.
         Interpolation      Blend      = Interpolation::Linear;
 
         /// The names of the clips that play once and hold their last pose, every other clip looping.
@@ -84,6 +84,18 @@ namespace Studio::Model
 
         /// The pixels a unit covers where the model is seen nearest, 0 to never warn of a mesh denser than them.
         Real32             Density    = 64.0f;
+
+        /// The folder holding the material files a scene's materials are matched against by name, or empty for none.
+        Str                Library;
+
+        /// The address the engine reaches the library by, which a matched material is listed under.
+        Str                Mount;
+
+        /// The names of the material parameters a draw hands per vertex, which materials alike in the rest fold over.
+        Sequence<Str>      Fold;
+
+        /// The names of the material parameters a shadow pass reads, which a material cast with the others has none of.
+        Sequence<Str>      Cast;
 
         /// \brief Checks whether an attribute is one of those requested.
         ///

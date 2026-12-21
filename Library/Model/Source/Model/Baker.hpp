@@ -84,12 +84,21 @@ namespace Studio::Model
         /// \brief The share of a mesh its last level may still keep, as the parts it is divided into.
         static constexpr UInt kPart = 4;
 
+        /// \brief The extension of the material files a library holds.
+        static constexpr Text kMaterial = "mtl";
+
         /// \brief Turns a name from the source into one safe to put in a file name.
         ///
         /// \param Value    The name the source gives.
         /// \param Fallback The name used when the value is empty.
         /// \return The name with every space and character a path reserves made an underscore.
         static Str Sanitize(Text Value, Text Fallback);
+
+        /// \brief Matches each material to its file in the library, and works out what it folds by and casts as.
+        ///
+        /// \param Decoded The scene, whose materials receive their address, what they hold in common and how they cast.
+        /// \param Profile The settings giving the library, its mount and the parameters a fold and a shadow read.
+        static void Resolve(Ref<Scene> Decoded, ConstRef<Profile> Profile);
 
         /// \brief Measures how far each bone's skin reaches from it in the bind pose, over every vertex it moves.
         ///

@@ -13,6 +13,7 @@
 #include "Baker.hpp"
 #include "Model/Process/Indexer.hpp"
 #include "Model/Process/Tangent.hpp"
+#include <Zyphryon.Math/Motion/Playback.hpp>
 
 // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 // [   CODE   ]
@@ -62,8 +63,30 @@ namespace Studio::Model
             }
         }
 
+        // A fold tells a vertex its slot in the fourth component of a packed normal, the one place it has room.
+        if (!Profile.Fold.IsEmpty() && !(Profile.Packed && Decoded.Has(Scene::Attribute::Normal)))
+        {
+            LOG_E("Model: '--fold' writes into a packed normal, so it needs '--packed' and a 'Normal' attribute");
+
+            return Bundle();
+        }
+
+        Resolve(Decoded, Profile);
+
         const UInt Corners = Decoded.Vertices.GetSize();
         const UInt Faces   = Decoded.Indices.GetSize() / 3;
+
+        // Folded ahead of the weld, which keys on the run of a vertex and on the slot the fold writes into it.
+        if (!Profile.Fold.IsEmpty())
+        {
+            Indexer::Fold(Decoded);
+        }
+
+        // Built ahead of the weld too, which keeps the corners of a vertex apart where their frames disagree.
+        if (Profile.Tangents && Profile.Wants(ZyGraphic::VertexSlot::Tangent))
+        {
+            Tangent::Generate(Decoded);
+        }
 
         Indexer::Unify(Decoded);
 
@@ -75,12 +98,6 @@ namespace Studio::Model
             LOG_E("Model: every triangle of the scene repeats another or has two corners alike");
 
             return Bundle();
-        }
-
-        // Built after the weld, so the corners of a vertex are known before their frames are told apart.
-        if (Profile.Tangents && Profile.Wants(ZyGraphic::VertexSlot::Tangent))
-        {
-            Tangent::Generate(Decoded);
         }
 
         Sequence<Simplifier::Level> Levels = Simplifier::Generate(
@@ -275,7 +292,7 @@ namespace Studio::Model
             }
         }
 
-        // A manifest baked over keeps the animation graph authored into it, which the scene knows nothing of.
+        // A manifest baked over keeps its graph and each clip's rate and mirrored repeat, which no scene states.
         Str Manifest = Output.Manifest;
 
         if (Blob Before; Filesystem::Read(Destination, Before) == Filesystem::Result::Success && Before != nullptr)
@@ -288,9 +305,41 @@ namespace Studio::Model
             
             Parsed = Parsed && Kept.IsObject() && JsonDocument::Parse(Manifest, Fresh, Error);
 
-            if (const ConstPtr<JsonValue> Graph = Parsed ? JsonObject(Kept).GetValue("Graph") : nullptr)
+            if (Parsed)
             {
-                Fresh.GetObject().FindOrInsert("Graph") = * Graph;
+                const JsonObject Past(Kept);
+                const JsonArray  Clips = JsonObject(Fresh).GetArray("Clips");
+                const JsonArray  Older = Past.GetArray("Clips");
+
+                if (const ConstPtr<JsonValue> Graph = Past.GetValue("Graph"))
+                {
+                    Fresh.GetObject().FindOrInsert("Graph") = * Graph;
+                }
+
+                for (UInt Index = 0; Index < Clips.GetSize(); ++Index)
+                {
+                    JsonObject Clip = Clips.GetObject(Index);
+
+                    for (UInt Other = 0; Other < Older.GetSize(); ++Other)
+                    {
+                        const JsonObject Old = Older.GetObject(Other);
+
+                        if (Old.GetString("Name") != Clip.GetString("Name"))
+                        {
+                            continue;
+                        }
+
+                        if (Old.Contains("Rate"))
+                        {
+                            Clip.SetNumber("Rate", Old.GetNumber<Real64>("Rate", 1.0));
+                        }
+
+                        if (Old.GetEnum("Repeat", Repeat::Loop) == Repeat::Mirror)
+                        {
+                            Clip.SetEnum("Repeat", Repeat::Mirror);
+                        }
+                    }
+                }
                 Manifest = JsonDocument::Dump(Fresh, "    ");
             }
         }
@@ -313,6 +362,77 @@ namespace Studio::Model
             Result.Append(Letter == ' ' || StrFind(Text("/\\:|<>\"?*"), Letter) >= 0 ? '_' : Letter);
         }
         return Result.IsEmpty() ? Str(Fallback) : Result;
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    void Baker::Resolve(Ref<Scene> Decoded, ConstRef<Profile> Profile)
+    {
+        for (Ref<Scene::Material> Material : Decoded.Materials)
+        {
+            JsonValue Definition = Exporter::Define(Material);
+
+            // A material the library holds a file for is that file, whatever the scene states of it.
+            const Str  Name = Sanitize(Material.Name, Text::Empty());
+            const Str  Path = Str::Print("{0}/{1}.{2}", Profile.Library, Name, kMaterial);
+            const Bool Held = !Profile.Library.IsEmpty() && !Name.IsEmpty();
+
+            if (Blob File; Held && Filesystem::Read(Path, File) == Filesystem::Result::Success)
+            {
+                const Text Content(File.GetData<Char>(), File.GetSize());
+                JsonError  Error;
+
+                if (File == nullptr || !JsonDocument::Parse(Content, Definition, Error) || !Definition.IsObject())
+                {
+                    LOG_W("Model: '{0}' cannot be read as a material, so it folds with none and casts apart", Path);
+
+                    Definition = JsonValue();
+                }
+                Material.Address = Str::Print("{0}/{1}.{2}", Profile.Mount, Name, kMaterial);
+            }
+
+            // One that names a technique of its own is drawn that technique's way, so it folds and gathers with none.
+            if (!Definition.IsObject() || !JsonObject(Definition).GetObject("Technique").IsEmpty())
+            {
+                continue;
+            }
+
+            const JsonObject Root(Definition);
+            const JsonObject Parameters = Root.GetObject("Parameters");
+
+            Material.Plain = !Profile.Cast.IsEmpty() && !Profile.Cast.Contains([&Parameters](ConstRef<Str> Entry)
+            {
+                return Parameters.Contains(Entry);
+            });
+
+            if (Profile.Fold.IsEmpty())
+            {
+                continue;
+            }
+
+            // What a run holds in common is every image, sampler and parameter but those a draw hands per vertex.
+            JsonValue Rest;
+            Rest.SetObject();
+
+            Parameters.ForEach([&Profile, &Rest](ConstRef<Str> Key, ConstRef<JsonValue> Value)
+            {
+                if (!Profile.Fold.Contains(Key))
+                {
+                    Rest.GetObject().FindOrInsert(Key) = Value;
+                }
+            });
+
+            // A section left out and one left empty read the same, so neither tells two materials apart.
+            const auto Section = [&Root](Text Key)
+            {
+                const JsonObject Part = Root.GetObject(Key);
+                return Part.IsEmpty() ? Str() : JsonDocument::Dump(* Part.GetNode(), Text::Empty());
+            };
+
+            Material.Common = Str::Print(
+                "{0}|{1}|{2}", Section("Images"), Section("Samplers"), JsonDocument::Dump(Rest, Text::Empty()));
+        }
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

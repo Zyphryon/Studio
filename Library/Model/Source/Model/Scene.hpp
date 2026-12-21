@@ -96,6 +96,9 @@ namespace Studio::Model
 
             /// The share each bone deforms the vertex by, summing to one.
             Array<Real32, 4>             Weights    = { };
+
+            /// The place of the vertex's material within its run, counted from the run's lead, 0 where nothing folds.
+            UInt32                       Slot       = 0;
         };
 
         /// \brief Represents one bone of the rig, which always follows the bone it hangs from.
@@ -164,7 +167,7 @@ namespace Studio::Model
             Sequence<Motion> Motions;
         };
 
-        /// \brief Represents one run of the index buffer drawn with a single material.
+        /// \brief Represents one run of the index buffer drawn at once, with one material or the few folded under it.
         struct Surface final
         {
             /// The index of the first entry the run draws.
@@ -173,7 +176,7 @@ namespace Studio::Model
             /// The number of indices the run draws.
             UInt32 Count    = 0;
 
-            /// The slot in the material table the run draws with.
+            /// The slot in the material table the run draws with, the lead of those it folds.
             UInt8  Material = 0;
         };
 
@@ -191,6 +194,15 @@ namespace Studio::Model
 
             /// `true` for each slot whose constant the source states, `false` for one it leaves unstated.
             Array<Bool, ZyEnum::Count<Slot>()>  Declared = { };
+
+            /// The address the manifest lists the material by when the library holds it, or empty to write it inline.
+            Str                                 Address;
+
+            /// The definition without what a draw hands per vertex, alike across a run, or empty to fold with none.
+            Str                                 Common;
+
+            /// `true` when a shadow pass reads nothing of the material, `false` when its casters keep their own run.
+            Bool                                Plain    = false;
         };
 
         /// The attributes the vertices carry.
@@ -202,7 +214,7 @@ namespace Studio::Model
         /// The triangle indices into the vertices.
         Sequence<UInt32>   Indices;
 
-        /// The runs the indices split into, one per material used.
+        /// The runs the indices split into, one per material used or per fold of several.
         Sequence<Surface>  Surfaces;
 
         /// The material table the surfaces index into.

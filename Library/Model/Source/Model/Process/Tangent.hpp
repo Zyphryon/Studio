@@ -25,16 +25,12 @@ namespace Studio::Model
     {
     public:
 
-        /// \brief Builds the tangent and handedness of every corner, splitting a vertex its corners disagree on.
+        /// \brief Builds the tangent and handedness of every corner, which the weld then joins wherever they agree.
         ///
-        /// \param Source The welded scene, which needs normals and first texture coordinates and may gain vertices.
-        /// \return `true` if the tangents were built, `false` when the scene lacks what they are built from.
-        static Bool Generate(Ref<Scene> Source);
+        /// \param Source The unwelded scene, a vertex per corner, which needs normals and first texture coordinates.
+        static void Generate(Ref<Scene> Source);
 
     private:
-
-        /// \brief The link of a vertex no copy was made of.
-        static constexpr UInt32 kNone = kMaximum<UInt32>;
 
         /// \brief Normalizes a direction, or falls back when it has no length.
         ///

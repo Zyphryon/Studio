@@ -111,9 +111,13 @@ namespace Studio::Application
         Write("  BlendWeights; a bracketed run shares one interleaved stream and a bare name is a stream of its own,");
         Write("  as in '[Position],[Normal,Tangent,TexCoord0]'. It has to name Position, and an attribute the scene");
         Write("  lacks is left out. Cubic fits a spline through the samples for free; Hermite stores the source's");
-        Write("  slope at each one and writes every sample three times over.");
+        Write("  slope at each one and writes every sample twice over.");
         Write("  Every node is flattened into one mesh with its levels of detail, one primitive per material. The");
         Write("  manifest carries every material inline, its images renamed to the '.tex' the texture bake writes.");
+        Write("  With '--library' and '--mount', a material named after a '.mtl' file of that folder is listed by");
+        Write("  its address instead. '--fold' draws the materials that differ only in the parameters it names as");
+        Write("  one primitive, and needs '--packed' and a Normal attribute. '--cast' draws as one the shadows of");
+        Write("  the materials that carry none of the parameters it names.");
         Write("");
         Write("Sounds ({0}):", List(Sound::Importer::kTypes));
         Write("  bake <source> [destination]     Bake a sound into a '.{0}'", Sound::Exporter::kOutput);

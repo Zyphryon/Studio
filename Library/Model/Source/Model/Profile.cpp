@@ -166,24 +166,31 @@ namespace Studio::Model
         Result.Tangents = Environment.GetBool("tangents",         Result.Tangents);
         Result.Rig      = Environment.GetBool("rig",              Result.Rig);
         Result.Packed   = Environment.GetBool("packed",           Result.Packed);
+        Result.Blend    = Environment.GetEnum<Interpolation>("interpolation", Result.Blend);
+        Result.Library  = Environment.GetText("library",          Text::Empty());
+        Result.Mount    = Environment.GetText("mount",            Text::Empty());
 
-        if (const Text Name = Environment.GetText("interpolation", Text::Empty()); !Name.IsEmpty())
+        if (Result.Library.IsEmpty() != Result.Mount.IsEmpty())
         {
-            if (!ZyEnum::Find(Name, Result.Blend))
-            {
-                LOG_E("Model: '{0}' is not an interpolation; use Step, Linear, Cubic or Hermite", Name);
+            LOG_E("Model: '--library' and '--mount' go together, one being the folder and the other its address");
 
-                return false;
-            }
+            return false;
         }
 
-        StrSplit(Environment.GetText("once", Text::Empty()), ',', [&Result](Text Name)
+        const auto List = [&Environment](Text Name, Ref<Sequence<Str>> Names)
         {
-            if (const Text Entry = StrTrim(Name); !Entry.IsEmpty())
+            StrSplit(Environment.GetText(Name, Text::Empty()), ',', [&Names](Text Value)
             {
-                Result.Once.Append(Entry);
-            }
-        });
+                if (const Text Entry = StrTrim(Value); !Entry.IsEmpty())
+                {
+                    Names.Append(Entry);
+                }
+            });
+        };
+
+        List("once", Result.Once);
+        List("fold", Result.Fold);
+        List("cast", Result.Cast);
 
         if (const Text Description = Environment.GetText("attributes", Text::Empty()); !Description.IsEmpty())
         {

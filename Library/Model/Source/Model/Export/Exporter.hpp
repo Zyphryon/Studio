@@ -85,11 +85,17 @@ namespace Studio::Model
         ///
         /// \param Mesh      The mesh, relative to the manifest.
         /// \param Skeleton  The skeleton relative to the manifest, or empty for a model that never deforms.
-        /// \param Materials The material table, in slot order.
+        /// \param Materials The material table in slot order, each listed by its address or else written inline.
         /// \param Clips     The name of every clip, whose animation lies beside the mesh named after both.
         /// \param Once      The names of the clips that play once and hold their last pose, every other clip looping.
         /// \return The manifest, as JSON text.
         static Str ExportModel(Text Mesh, Text Skeleton, ConstSpan<Scene::Material> Materials, ConstSpan<Str> Clips, ConstSpan<Str> Once);
+
+        /// \brief Builds the definition a material is written inline as, which is all the engine reads of it.
+        ///
+        /// \param Material The material to define.
+        /// \return The definition, a JSON object holding its images, their samplers and its parameters.
+        static JsonValue Define(ConstRef<Scene::Material> Material);
 
     private:
 

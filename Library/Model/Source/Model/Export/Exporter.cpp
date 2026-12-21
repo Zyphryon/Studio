@@ -66,7 +66,6 @@ namespace Studio::Model
         if (Shaped && !Fixed)
         {
             Output.Write(Rates.GetData(), Size);
-            Output.Write(Rates.GetData(), Size);
         }
     }
 
@@ -147,14 +146,14 @@ namespace Studio::Model
         Output.WriteBlock<UInt32>([&Geometry](Ref<Writer> Body)
         {
             const ConstSpan Packed(Geometry.Vertices.GetData<Byte>(), Geometry.Vertices.GetSize());
-            Body.WriteBlockCompressed<UInt32>(Packed, 3);
+            Body.WriteBlockCompressed<UInt32>(Packed, 9);
         });
 
         Output.Write<UInt32>(kIndicesChunk);
         Output.WriteBlock<UInt32>([&Geometry](Ref<Writer> Body)
         {
             const ConstSpan Packed(Geometry.Indices.GetData<Byte>(), Geometry.Indices.GetSize());
-            Body.WriteBlockCompressed<UInt32>(Packed, 3);
+            Body.WriteBlockCompressed<UInt32>(Packed, 9);
         });
         return Output.Detach();
     }
@@ -201,7 +200,7 @@ namespace Studio::Model
         const UInt32 Count  = Clip.Motions.IsEmpty() ? 0 : static_cast<UInt32>(Clip.Motions[0].Position.GetSize());
 
         // Measured up front, since a long clip over a dense rig runs to megabytes the writer would otherwise grow into.
-        const UInt Sample = (2 * sizeof(Vector3) + sizeof(Quaternion)) * (Shaped ? 3 : 1);
+        const UInt Sample = (2 * sizeof(Vector3) + sizeof(Quaternion)) * (Shaped ? 2 : 1);
 
         // Resampling inherits error from how far the model spans, so a still position is judged against its radius.
         const Real32 Threshold = Max(1e-6f, 1e-5f * Extent.GetRadius());
@@ -251,70 +250,12 @@ namespace Studio::Model
             Top.SetString("Skeleton", Skeleton);
         }
 
-        JsonArray Table = Top.SetArray("Materials");
+        // A material the library holds is listed by its address, and any other is written out whole.
+        Ref<JsonValue::Array> Table = Root.GetObject().FindOrInsert("Materials").SetArray();
 
         for (ConstRef<Scene::Material> Material : Materials)
         {
-            JsonObject Entry    = Table.AddObject();
-            JsonObject Images   = Entry.SetObject("Images");
-            JsonObject Samplers;
-
-            // Each image is sampled under its own name, which is the name a technique declares its sampler by.
-            for (const Scene::Slot Slot : ZyEnum::GetValues<Scene::Slot>())
-            {
-                if (ConstRef<Str> Path = Material.Images[ZyEnum::Cast(Slot)]; !Path.IsEmpty())
-                {
-                    Images.SetObject(ZyEnum::GetName(Slot)).SetString("Path", Path);
-
-                    if (!Samplers.IsValid())
-                    {
-                        Samplers = Entry.SetObject("Samplers");
-                    }
-
-                    JsonObject Sampler = Samplers.SetObject(ZyEnum::GetName(Slot));
-                    Sampler.SetString("AddressModeU", "Repeat");
-                    Sampler.SetString("AddressModeV", "Repeat");
-                    Sampler.SetString("AddressModeW", "Repeat");
-                    Sampler.SetString("Filter",       "LinearMipLinear");
-                }
-            }
-
-            // Constants take the very names their images do, so a shader reads `Albedo` either way.
-            JsonObject Parameters;
-
-            for (const Scene::Slot Slot : ZyEnum::GetValues<Scene::Slot>())
-            {
-                const Constant Kind = Classify(Slot);
-
-                if (Kind == Constant::None || !Material.Declared[ZyEnum::Cast(Slot)])
-                {
-                    continue;
-                }
-
-                if (!Parameters.IsValid())
-                {
-                    Parameters = Entry.SetObject("Parameters");
-                }
-
-                ConstRef<Color> Factor    = Material.Factors[ZyEnum::Cast(Slot)];
-                JsonObject      Parameter = Parameters.SetObject(ZyEnum::GetName(Slot));
-
-                if (Kind == Constant::Tint)
-                {
-                    Parameter.SetEnum("Type", ZyGraphic::Uniform::Color);
-
-                    JsonArray Value = Parameter.SetArray("Value");
-                    Value.AddNumber(Factor.GetRed());
-                    Value.AddNumber(Factor.GetGreen());
-                    Value.AddNumber(Factor.GetBlue());
-                    Value.AddNumber(Factor.GetAlpha());
-                }
-                else
-                {
-                    Parameter.SetEnum("Type", ZyGraphic::Uniform::Float);
-                    Parameter.SetNumber("Value", Factor.GetRed());
-                }
-            }
+            Table.Append(Material.Address.IsEmpty() ? Define(Material) : JsonValue(Material.Address));
         }
 
         // Named by the clip alone, so a game asks for a clip without knowing which file holds it.
@@ -332,6 +273,77 @@ namespace Studio::Model
             }
         }
         return JsonDocument::Dump(Root, "    ");
+    }
+
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+    // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+    JsonValue Exporter::Define(ConstRef<Scene::Material> Material)
+    {
+        JsonValue Result;
+        Result.SetObject();
+
+        JsonObject Entry(Result);
+        JsonObject Images   = Entry.SetObject("Images");
+        JsonObject Samplers;
+
+        // Each image is sampled under its own name, which is the name a technique declares its sampler by.
+        for (const Scene::Slot Slot : ZyEnum::GetValues<Scene::Slot>())
+        {
+            if (ConstRef<Str> Path = Material.Images[ZyEnum::Cast(Slot)]; !Path.IsEmpty())
+            {
+                Images.SetObject(ZyEnum::GetName(Slot)).SetString("Path", Path);
+
+                if (!Samplers.IsValid())
+                {
+                    Samplers = Entry.SetObject("Samplers");
+                }
+
+                JsonObject Sampler = Samplers.SetObject(ZyEnum::GetName(Slot));
+                Sampler.SetString("AddressModeU", "Repeat");
+                Sampler.SetString("AddressModeV", "Repeat");
+                Sampler.SetString("AddressModeW", "Repeat");
+                Sampler.SetString("Filter",       "LinearMipLinear");
+            }
+        }
+
+        // Constants take the very names their images do, so a shader reads `Albedo` either way.
+        JsonObject Parameters;
+
+        for (const Scene::Slot Slot : ZyEnum::GetValues<Scene::Slot>())
+        {
+            const Constant Kind = Classify(Slot);
+
+            if (Kind == Constant::None || !Material.Declared[ZyEnum::Cast(Slot)])
+            {
+                continue;
+            }
+
+            if (!Parameters.IsValid())
+            {
+                Parameters = Entry.SetObject("Parameters");
+            }
+
+            ConstRef<Color> Factor    = Material.Factors[ZyEnum::Cast(Slot)];
+            JsonObject      Parameter = Parameters.SetObject(ZyEnum::GetName(Slot));
+
+            if (Kind == Constant::Tint)
+            {
+                Parameter.SetEnum("Type", ZyGraphic::Uniform::Color);
+
+                JsonArray Value = Parameter.SetArray("Value");
+                Value.AddNumber(Factor.GetRed());
+                Value.AddNumber(Factor.GetGreen());
+                Value.AddNumber(Factor.GetBlue());
+                Value.AddNumber(Factor.GetAlpha());
+            }
+            else
+            {
+                Parameter.SetEnum("Type", ZyGraphic::Uniform::Float);
+                Parameter.SetNumber("Value", Factor.GetRed());
+            }
+        }
+        return Result;
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-

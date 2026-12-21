@@ -45,7 +45,7 @@ namespace Studio::Model
             return Result;
         }
 
-        // A vertex belongs to one surface, which the weld keeps apart, so a triangle's material is that of any corner.
+        // A vertex belongs to one surface, which the weld keeps apart, so a triangle's surface is that of any corner.
         Sequence<UInt32> Owners;
         Owners.Fill(0, Vertices.GetSize());
 
@@ -92,8 +92,9 @@ namespace Studio::Model
 
             const Bool Split = Owners[Index] != Owners[Twins[Index]] || Vertex.Handedness != Twin.Handedness;
             const Bool Seam  = Vertex.TexCoord0 != Twin.TexCoord0 || Vertex.TexCoord1 != Twin.TexCoord1;
+            const Bool Fold  = Vertex.Slot != Twin.Slot;
 
-            Locks[Index] = Split || Seam ? meshopt_SimplifyVertex_Protect : 0;
+            Locks[Index] = Split || Seam || Fold ? meshopt_SimplifyVertex_Protect : 0;
         }
 
         // A normal of no weight is left out of the reduction, as one the scene lacks is, and a shadow weighs none.
@@ -410,7 +411,7 @@ namespace Studio::Model
     Sequence<Scene::Surface> Simplifier::Lay(ConstSpan<UInt32> Triangles,
         ConstSpan<UInt32> Owners, ConstSpan<Scene::Surface> Surfaces, Ref<Sequence<UInt32>> Indices)
     {
-        // Counted first, so each material's triangles land in one run however the reduction left them mixed.
+        // Counted first, so each surface's triangles land in one run however the reduction left them mixed.
         Sequence<UInt32> Cursors;
         Cursors.Fill(0, Surfaces.GetSize());
 

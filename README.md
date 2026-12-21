@@ -21,7 +21,11 @@ libraries, so an editor can bake, pack and preview without shelling out.
   image read as a height.
 - **Models** — FBX into a `.mdl` manifest with its `.msh` mesh, `.skl` skeleton and one `.anm` per clip, with
   MikkTSpace tangents, a chosen set of vertex attributes, clips that play once and hold, and levels of detail
-  that are each checked against the source before they are kept.
+  that are each checked against the source before they are kept. A material named after a `.mtl` file of a library
+  folder is listed by that file's address (`--library`, `--mount`), so a slot is pointed at a material file by
+  naming the material, never by editing the manifest. Materials that differ only in the parameters a draw hands
+  per vertex fold into one draw (`--fold`), and those a shadow pass draws alike cast as one (`--cast`). A bake
+  over a manifest writes its materials again, and keeps each clip's `"Rate"` and a `"Repeat"` of `Mirror`.
 - **Fonts** — TTF, OTF and TTC into multi-channel signed distance fields (MTSDF through msdfgen), with kerning,
   any set of codepoints, and fallback faces for the codepoints a face lacks.
 - **Sounds** — FLAC, MP3 and WAV, resampled to the mixer's 48 kHz through a windowed sinc, stored as 16-bit PCM,
@@ -71,6 +75,10 @@ Studio bake Inter.ttf --charset latin1,punctuation --fallback "NotoSymbols.ttf=0
 
 # A rigged character, with its attack and death clips playing once
 Studio bake Knight.fbx --once Attack,Death
+
+# A building whose materials come from a library, those alike folded into one draw
+Studio bake House.fbx --packed --library Content/Material/PBR --mount Resources://Material/PBR \
+    --fold Layer,Albedo,Emission --cast Cutout,Sheet,Sway
 
 # A sound effect as ADPCM
 Studio bake hit.wav --encoding Adaptive

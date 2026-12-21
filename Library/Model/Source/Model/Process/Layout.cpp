@@ -151,10 +151,11 @@ namespace Studio::Model
         case ZyGraphic::VertexSlot::Normal:
             if (Packed)
             {
+                // A normal has no fourth component, so the slot rides there as the whole number it is.
                 Short[0] = Snap(Vertex.Normal.GetX());
                 Short[1] = Snap(Vertex.Normal.GetY());
                 Short[2] = Snap(Vertex.Normal.GetZ());
-                Short[3] = 0;
+                Short[3] = static_cast<SInt16>(Vertex.Slot);
             }
             else
             {

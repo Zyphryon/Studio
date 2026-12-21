@@ -32,7 +32,7 @@ namespace Studio::Model
             /// The smallest fraction of the viewport's height the level is drawn at.
             Real32                   Coverage = 0.0f;
 
-            /// The runs the level draws, one per material it still shows, indexing the scene's vertices.
+            /// The runs the level draws, one per surface it still shows, indexing the scene's vertices.
             Sequence<Scene::Surface> Surfaces;
 
             /// The runs shadow maps draw in the level's place, reduced or welded further, or empty to draw its own.
@@ -71,7 +71,7 @@ namespace Studio::Model
         /// \brief The most of the source's surface a level may leave further from itself than its error.
         static constexpr Real32 kLost       = 0.05f;
 
-        /// \brief The times a level that left too much of the source out is reduced again, at half the error.
+        /// \brief The times a level is reduced in all, each after the first at half the error of the one before.
         static constexpr UInt   kTries      = 3;
 
         /// \brief The cells the widest side of a level's bounds is cut into, at the finest.
@@ -97,7 +97,7 @@ namespace Studio::Model
         static Real32 Miss(Ref<ZyJob::Service> Scheduler, ConstSpan<Scene::Vertex> Vertices,
             ConstSpan<Real32> Spans, ConstSpan<UInt32> Triangles, Real32 Reach);
 
-        /// \brief Lays a level's triangles at the end of the indices, gathered into one run per material.
+        /// \brief Lays a level's triangles at the end of the indices, gathered into one run per surface.
         ///
         /// \param Triangles The triangles the reduction left, in any order.
         /// \param Owners    The surface every vertex belongs to, which is that of any triangle it is a corner of.

@@ -199,7 +199,7 @@ namespace Studio::Application
     private:
 
         /// \brief Every switch Studio reads, in the order the help lists them.
-        static constexpr Array<Option, 76> kOptions =
+        static constexpr Array<Option, 80> kOptions =
         {
             Option { "preset",        "<name>",     Section::Every,   kEvery,    nullptr,
                      "Apply a preset: sprite, normal, relief, or one of your own", "" },
@@ -352,6 +352,14 @@ namespace Studio::Application
                      "Pixels a unit covers up close, 0 for no density warning", "64" },
             Option { "once",          "<names>",    Section::Model,   kBake,     nullptr,
                      "Clips that play once and hold, by baked name, by commas", "none" },
+            Option { "library",       "<folder>",   Section::Model,   kBake,     nullptr,
+                     "Folder of '.mtl' files a material is matched in by name", "none" },
+            Option { "mount",         "<address>",  Section::Model,   kBake,     nullptr,
+                     "Address the engine reaches that folder by", "none" },
+            Option { "fold",          "<names>",    Section::Model,   kBake,     nullptr,
+                     "Material parameters a draw hands per vertex, by commas", "none" },
+            Option { "cast",          "<names>",    Section::Model,   kBake,     nullptr,
+                     "Material parameters a shadow pass reads, by commas", "none" },
 
             Option { "encoding",      "<e>",        Section::Sound,   kBake,     IsChoice<ZyAudio::Encoding>,
                      "Linear (16-bit), Adaptive (IMA ADPCM) or Opus", "Linear" },
