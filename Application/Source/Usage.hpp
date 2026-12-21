@@ -374,7 +374,7 @@ namespace Studio::Application
             Option { "compressed",    "",           Section::Sound,   kBake,     IsToggle,
                      "LZ4-compress the payload when it shrinks the output", "on" },
             Option { "loop",          "",           Section::Sound,   kBake,     IsToggle,
-                     "Loop an Opus sound without a click", "off" },
+                     "Loop the sound without a click", "off" },
         };
     };
 }

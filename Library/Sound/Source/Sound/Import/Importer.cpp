@@ -78,7 +78,7 @@ namespace Studio::Sound
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Sample Importer::Import(ConstSpan<Byte> Source, Text Type)
+    Sample Importer::Import(ConstSpan<Byte> Source, Text Type, Bool Loop)
     {
         if (Source.IsEmpty())
         {
@@ -132,13 +132,13 @@ namespace Studio::Sound
 
             return Sample();
         }
-        return Resample(Move(Samples), Frequency, static_cast<UInt16>(Stride), Frames);
+        return Resample(Move(Samples), Frequency, static_cast<UInt16>(Stride), Frames, Loop);
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    Sample Importer::Resample(AnyRef<Blob> Samples, UInt32 Frequency, UInt16 Stride, UInt64 Frames)
+    Sample Importer::Resample(AnyRef<Blob> Samples, UInt32 Frequency, UInt16 Stride, UInt64 Frames, Bool Loop)
     {
         // The mixer plays one or two channels, so a wider source is refused rather than folded down.
         if (Stride == 0 || Stride > ZyAudio::kMixerStride || Frequency == 0)
@@ -150,7 +150,7 @@ namespace Studio::Sound
 
         if (Frequency == ZyAudio::kMixerFrequency)
         {
-            return Sample(Move(Samples), Frequency, Stride, Frames);
+            return Sample(Move(Samples), Stride, Frames);
         }
 
         // The two rates reduce to a ratio of whole numbers, so every output frame falls on one of a set of phases.
@@ -210,22 +210,25 @@ namespace Studio::Sound
             const UInt64 Position = Frame * Step;
             const UInt64 Center   = Position / Phases;
 
-            // The source reads as silence past both ends, so only the taps over its own frames are summed.
-            const UInt64           Begin = (Center > Half ? Center - Half : 0);
-            const UInt64           End   = Min(Center + Half + 1, Frames);
-            const ConstPtr<Real32> Row   = Weights + (Position % Phases) * Taps + (Begin + Half - Center);
+            // A loop reads its frames round and round, and any other sound reads as silence past both ends.
+            const UInt64           First = (Loop || Center >= Half ? 0 : Half - Center);
+            const UInt64           Last  = (Loop ? Taps : Min(Taps, Frames + Half - Center));
+            const UInt64           Begin = (Center + Frames - Half % Frames + First) % Frames;
+            const ConstPtr<Real32> Row   = Weights + (Position % Phases) * Taps;
 
             for (UInt16 Channel = 0; Channel < Stride; ++Channel)
             {
-                Real32 Sum = 0.0f;
+                Real32 Sum   = 0.0f;
+                UInt64 Index = Begin;
 
-                for (UInt64 Index = Begin; Index < End; ++Index)
+                for (UInt64 Tap = First; Tap < Last; ++Tap)
                 {
-                    Sum += Row[Index - Begin] * Input[Index * Stride + Channel];
+                    Sum  += Row[Tap] * Input[Index * Stride + Channel];
+                    Index = (Index + 1 < Frames ? Index + 1 : 0);
                 }
                 Output[Frame * Stride + Channel] = Sum;
             }
         }
-        return Sample(Move(Result), ZyAudio::kMixerFrequency, Stride, Produced);
+        return Sample(Move(Result), Stride, Produced);
     }
 }

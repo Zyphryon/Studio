@@ -126,7 +126,7 @@ namespace Studio::Sound
 
         SInt32                 Result  = 0;
         const Ptr<OpusEncoder> Encoder = ::opus_encoder_create(
-            Source.GetFrequency(), Stride, OPUS_APPLICATION_AUDIO, AddressOf(Result));
+            ZyAudio::kMixerFrequency, Stride, OPUS_APPLICATION_AUDIO, AddressOf(Result));
 
         if (Result != OPUS_OK)
         {
@@ -241,20 +241,6 @@ namespace Studio::Sound
             return Blob();
         }
 
-        if (Source.GetStride() > ZyAudio::kMixerStride)
-        {
-            LOG_E("Sound: {0} channels is more than the mixer plays", Source.GetStride());
-
-            return Blob();
-        }
-
-        if (Source.GetFrequency() != ZyAudio::kMixerFrequency)
-        {
-            LOG_E("Sound: a sample at {0} Hz is not at the mixer's rate", Source.GetFrequency());
-
-            return Blob();
-        }
-
         Blob Payload;
 
         switch (Profile.Encoding)
@@ -283,7 +269,7 @@ namespace Studio::Sound
         Output.Write<UInt16>(kVersion);
         Output.Write<ZyAudio::Encoding>(Profile.Encoding);
         Output.Write<UInt16>(Source.GetStride());
-        Output.Write<UInt32>(Source.GetFrequency());
+        Output.Write<UInt32>(ZyAudio::kMixerFrequency);
         Output.Write<UInt64>(Source.GetFrames());
 
         if (Profile.Compress)

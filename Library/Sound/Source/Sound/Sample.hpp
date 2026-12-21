@@ -14,30 +14,27 @@
 
 namespace Studio::Sound
 {
-    /// \brief Represents one decoded sound, held as interleaved floating-point frames.
+    /// \brief Represents one decoded sound, held as interleaved floating-point frames at the mixer's rate.
     class Sample final
     {
     public:
 
         /// \brief Constructs an empty sample.
         ZY_INLINE Sample()
-            : mFrequency { 0 },
-              mStride    { 0 },
-              mFrames    { 0 }
+            : mStride { 0 },
+              mFrames { 0 }
         {
         }
 
         /// \brief Constructs a sample over decoded frames.
         ///
-        /// \param Samples   The interleaved frames, as 32-bit floating-point values.
-        /// \param Frequency The rate the frames are clocked at, in hertz.
-        /// \param Stride    The number of channels in a frame.
-        /// \param Frames    The number of frames.
-        ZY_INLINE Sample(AnyRef<Blob> Samples, UInt32 Frequency, UInt16 Stride, UInt64 Frames)
-            : mSamples   { Move(Samples) },
-              mFrequency { Frequency },
-              mStride    { Stride },
-              mFrames    { Frames }
+        /// \param Samples The interleaved frames, as 32-bit floating-point values.
+        /// \param Stride  The number of channels in a frame.
+        /// \param Frames  The number of frames.
+        ZY_INLINE Sample(AnyRef<Blob> Samples, UInt16 Stride, UInt64 Frames)
+            : mSamples { Move(Samples) },
+              mStride  { Stride },
+              mFrames  { Frames }
         {
         }
 
@@ -55,14 +52,6 @@ namespace Studio::Sound
         ZY_INLINE ConstSpan<Real32> GetSamples() const
         {
             return ConstSpan(mSamples.GetData<Real32>(), mFrames * mStride);
-        }
-
-        /// \brief Gets the rate the frames are clocked at.
-        ///
-        /// \return The frequency, in hertz.
-        ZY_INLINE UInt32 GetFrequency() const
-        {
-            return mFrequency;
         }
 
         /// \brief Gets the number of channels in a frame.
@@ -87,7 +76,6 @@ namespace Studio::Sound
         // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
         Blob   mSamples;
-        UInt32 mFrequency;
         UInt16 mStride;
         UInt64 mFrames;
     };

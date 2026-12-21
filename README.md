@@ -30,7 +30,7 @@ libraries, so an editor can bake, pack and preview without shelling out.
 - **Fonts** — TTF, OTF and TTC into multi-channel signed distance fields (MTSDF through msdfgen), with kerning,
   any set of codepoints, and fallback faces for the codepoints a face lacks.
 - **Sounds** — FLAC, MP3 and WAV, resampled to the mixer's 48 kHz through a windowed sinc, stored as 16-bit PCM,
-  IMA ADPCM or Opus, which can be encoded to loop without a click.
+  IMA ADPCM or Opus, and baked with `--loop` to repeat without a click in any of the three.
 - **Deterministic** — the same source and switches bake to the same bytes, every time.
 
 ---

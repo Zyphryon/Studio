@@ -23,7 +23,7 @@ namespace Studio::Sound
 
     Blob Baker::Bake(ConstSpan<Byte> Source, Text Type, ConstRef<Profile> Profile) const
     {
-        const Sample Decoded = Importer::Import(Source, Type);
+        const Sample Decoded = Importer::Import(Source, Type, Profile.Loop);
 
         if (Decoded.IsEmpty())
         {

@@ -43,8 +43,9 @@ namespace Studio::Sound
         ///
         /// \param Source The encoded source bytes.
         /// \param Type   The source extension.
+        /// \param Loop   `true` to resample the sound round its own ends, `false` to read silence past them.
         /// \return The decoded sample, or an empty sample on failure.
-        static Sample Import(ConstSpan<Byte> Source, Text Type);
+        static Sample Import(ConstSpan<Byte> Source, Text Type, Bool Loop);
 
     private:
 
@@ -62,8 +63,9 @@ namespace Studio::Sound
         /// \param Samples   The interleaved frames, moved through untouched when already at the mixer's rate.
         /// \param Frequency The rate the frames are clocked at, in hertz.
         /// \param Stride    The number of channels in a frame, refused above the mixer's.
-        /// \param Frames    The number of frames, read as silence past both ends.
+        /// \param Frames    The number of frames.
+        /// \param Loop      `true` to read the frames round past both ends, `false` to read silence there.
         /// \return The sample at the mixer's rate, or an empty sample for a layout the mixer cannot play.
-        static Sample Resample(AnyRef<Blob> Samples, UInt32 Frequency, UInt16 Stride, UInt64 Frames);
+        static Sample Resample(AnyRef<Blob> Samples, UInt32 Frequency, UInt16 Stride, UInt64 Frames, Bool Loop);
     };
 }
