@@ -48,16 +48,12 @@ namespace Studio::Sound
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
-    template<auto Release>
-    static Blob Adopt(Ptr<Real32> Samples, UInt64 Count)
+    static Blob Adopt(Ptr<Real32> Samples, UInt64 Count, AnyRef<Blob::Deleter> Release)
     {
         // The decoder's buffer is adopted rather than copied, and the blob releases it through the matching free.
         const UInt32 Size = static_cast<UInt32>(Count * sizeof(Real32));
 
-        return Blob(reinterpret_cast<Ptr<Byte>>(Samples), Size, Blob::Deleter([](Ptr<Byte> Address)
-        {
-            Release(Address, nullptr);
-        }));
+        return Blob(reinterpret_cast<Ptr<Byte>>(Samples), Size, Move(Release));
     }
 
     // -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
@@ -102,7 +98,10 @@ namespace Studio::Sound
         {
             const Ptr<Real32> Decoded = drflac_open_memory_and_read_pcm_frames_f32(
                 Data, Size, AddressOf(Stride), AddressOf(Frequency), AddressOf(Frames), nullptr);
-            Samples = Adopt<drflac_free>(Decoded, Frames * Stride);
+            Samples = Adopt(Decoded, Frames * Stride, [](Ptr<Byte> Address) 
+            { 
+                drflac_free(Address, nullptr); 
+            });
         }
         else if (StrEqualCaseInsensitive(Type, "mp3"))
         {
@@ -110,15 +109,21 @@ namespace Studio::Sound
 
             const Ptr<Real32> Decoded = drmp3_open_memory_and_read_pcm_frames_f32(
                 Data, Size, AddressOf(Config), AddressOf(Frames), nullptr);
-            Samples   = Adopt<drmp3_free>(Decoded, Frames * Config.channels);
             Stride    = Config.channels;
             Frequency = Config.sampleRate;
+            Samples   = Adopt(Decoded, Frames * Stride, [](Ptr<Byte> Address) 
+            { 
+                drmp3_free(Address, nullptr); 
+            });
         }
         else if (StrEqualCaseInsensitive(Type, "wav"))
         {
             const Ptr<Real32> Decoded = drwav_open_memory_and_read_pcm_frames_f32(
                 Data, Size, AddressOf(Stride), AddressOf(Frequency), AddressOf(Frames), nullptr);
-            Samples = Adopt<drwav_free>(Decoded, Frames * Stride);
+            Samples = Adopt(Decoded, Frames * Stride, [](Ptr<Byte> Address) 
+            { 
+                drwav_free(Address, nullptr); 
+            });
         }
         else
         {
