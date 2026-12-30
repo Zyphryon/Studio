@@ -82,6 +82,5 @@ int main(int Count, char * Arguments[])
 {
     const Studio::Application::Outcome Result = Studio::Application::Run(static_cast<UInt>(Count), Arguments);
 
-    ZyLog::Flush();
     return static_cast<int>(Result);
 }
